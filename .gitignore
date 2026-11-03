@@ -1,0 +1,14 @@
+# Back-end
+backend/target/
+backend/uploads/
+*.log
+
+# Front-end
+frontend/node_modules/
+frontend/dist/
+
+# IDEs / SO
+.idea/
+.vscode/
+*.iml
+.DS_Store

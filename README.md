@@ -1,0 +1,168 @@
+# SGTCC — Sistema de Gestão de TCC
+
+Projeto da disciplina de Programação Orientada a Objetos 2 (UVV — Ciência da Computação).
+
+- **Back-end:** Java 17 + Spring Boot 3.5 (Web, Data JPA, Validation), banco **PostgreSQL** no localhost (H2 nos testes)
+- **Front-end:** React 18 + Vite + React Router, baseado no protótipo do Figma (Sprint 2)
+
+## Sprint 4 — user stories implementadas
+
+| User story | Onde está no front-end | API | Regra de domínio |
+|---|---|---|---|
+| **Professor solicita uma entrega ao aluno** (US03) | Professor → *Meus orientandos* → TCC do aluno → *Solicitar entrega* | `POST /api/tccs/{id}/entregas` (JSON: `titulo`, `descricao`, `prazo`) | `Tcc.solicitarEntrega()` |
+| **Professor revisa uma entrega enviada pelo aluno** (US06) | Botão *Revisar entrega* nas entregas "Em revisão" | `POST /api/entregas/{id}/revisao` (multipart: `resultado`, `parecer`, `correcoes`, `documento` opcional) | `Entrega.registrarRevisao()` |
+| **Professor solicita correções em uma entrega** (US07) | Mesma tela da revisão → *Solicitar correções* | mesmo endpoint, `resultado=CORRECAO_NECESSARIA` (exige `correcoes`) | `Entrega.validarRevisao()` |
+| **Professor conclui uma entrega após a revisão** (US09) | Mesma tela da revisão → *Aprovar e concluir* | mesmo endpoint, `resultado=APROVADO` | situação passa a `CONCLUIDA` |
+
+O orientador pode anexar um **documento revisado**, com as anotações dele, que o aluno baixa no detalhe da entrega (`GET /api/revisoes/{id}/documento`). Cada ação notifica o aluno e fica registrada no histórico do TCC.
+
+### Critérios de aceite atendidos
+- **US03:** o professor escolhe o TCC e informa título, descrição e prazo. O prazo não pode estar no passado. A solicitação fica no histórico, e o aluno vê a entrega como *Pendente* e é notificado.
+- **US06:** o professor vê e baixa o envio do aluno e registra o resultado e o parecer. A data da revisão é registrada e o aluno vê o resultado.
+- **US07:** pedir correções exige a descrição do que ajustar. A entrega passa para *Correção solicitada* e o aluno vê as correções e pode reenviar (US08).
+- **US09:** a entrega só pode ser concluída depois de enviada e revisada. Ela passa para *Concluída*, fica registrada no histórico e não aceita nova revisão.
+
+## Sprint 3 — user stories implementadas
+
+| User story | Onde está no front-end | API | Regra de domínio |
+|---|---|---|---|
+| **Aluno realizar uma entrega** (US05, com reenvio da US08) | Aluno → *Minhas entregas* → painel "Nova entrega" (rascunho, enviar para revisão, cancelar) | `POST /api/entregas/{id}/envios` (multipart: `arquivo`, `observacoes`, `acao=RASCUNHO\|REVISAO`) | `Entrega.salvarRascunho()` / `Entrega.enviarParaRevisao()` |
+| **Aluno encaminha a versão final do TCC para o professor orientador** | Aluno → *Versão final e banca* | `POST /api/tccs/{id}/versao-final` (multipart: `arquivo` PDF, `observacoes`) | `Tcc.enviarVersaoFinalAoOrientador()` |
+| **Professor encaminha a versão final do aluno para a banca de avaliadores** (US14) | Professor → *Meus orientandos* → TCC do aluno → "Versão final e banca" | `POST /api/tccs/{id}/versao-final/encaminhamento` (JSON: `avaliadoresIds`, `observacoes`) | `Tcc.encaminharVersaoFinalParaBanca()` |
+
+Junto com as três, entraram o que elas precisavam para serem demonstradas:
+
+- login e cadastro de aluno;
+- painel do aluno;
+- histórico do TCC, preenchido automaticamente a cada evento;
+- lista de orientandos do professor;
+- tela do professor avaliador com os trabalhos recebidos;
+- notificações no sininho. O encaminhamento à banca notifica os avaliadores, manda uma **cópia para o orientador** e avisa o aluno, como pede o enunciado.
+
+### Critérios de aceite atendidos
+
+- **US05:** o aluno envia um arquivo PDF ou DOCX, que fica associado à entrega e ao TCC. A data do envio é registrada, a entrega passa para *Em revisão* (pronta para revisão) e o orientador consegue ver e baixar o envio. Não é possível enviar duas vezes enquanto a entrega aguarda revisão.
+- **US08:** quando uma entrega tem correção solicitada, o reenvio gera a versão 2 e as versões anteriores são preservadas.
+- **Versão final ao orientador:** o aluno envia o PDF, o orientador é notificado e o envio fica registrado no histórico. O aluno pode substituir o arquivo até o encaminhamento à banca.
+- **US14:** o orientador escolhe os avaliadores e o sistema registra a data e a banca. O encaminhamento fica no histórico, e depois disso a versão final não pode mais ser substituída nem reencaminhada.
+- **US15 (parcial):** o aluno acompanha a situação da versão final, a data do encaminhamento e quem são os membros da banca.
+
+## Como rodar
+
+### Pré-requisitos
+- JDK 17 ou superior (`javac -version`). No Fedora: `sudo dnf install java-21-openjdk-devel`
+- Node.js 20 ou superior (`node -v`)
+- **Não é preciso instalar o Maven:** o projeto traz o Maven Wrapper (`./mvnw`), que baixa o Maven 3.9.11 para `~/.m2/wrapper` na primeira execução. No Windows, use `mvnw.cmd`. Se aparecer "Permissão negada", rode `chmod +x mvnw` uma vez.
+
+### 1. Banco PostgreSQL (localhost:5432)
+O back-end espera um banco `sgtcc` no `localhost:5432`, com usuário `postgres` e senha `postgres`. Escolha uma das opções:
+
+**Opção A — contêiner com Podman (já vem no Fedora) ou Docker**, sem instalar nada:
+```bash
+podman run -d --name sgtcc-db -p 5432:5432 \
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sgtcc \
+  docker.io/library/postgres:16
+# nos próximos dias, basta: podman start sgtcc-db
+```
+
+**Opção B — PostgreSQL instalado no Fedora:**
+```bash
+sudo dnf install postgresql-server
+sudo postgresql-setup --initdb
+# o Fedora vem com autenticação "ident"; troque por senha:
+sudo sed -i 's/ident$/scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
+sudo systemctl enable --now postgresql
+sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
+sudo -u postgres createdb sgtcc
+```
+
+Se o seu banco usar outro usuário, senha ou nome, não precisa editar arquivo nenhum. Basta definir as variáveis antes de rodar:
+`export SGTCC_DB_URL=jdbc:postgresql://localhost:5432/sgtcc SGTCC_DB_USUARIO=meuusuario SGTCC_DB_SENHA=minhasenha`
+
+As tabelas são criadas automaticamente na primeira execução (`ddl-auto=update`), e os dados de exemplo só são carregados se o banco estiver vazio. Os dados ficam salvos entre as execuções. Para recomeçar do zero, apague e recrie o banco (`dropdb sgtcc && createdb sgtcc`, ou `podman rm -f sgtcc-db` e rode o comando da opção A de novo).
+
+### 2. Back-end (porta 8080)
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+Na primeira execução o wrapper baixa o Maven e as dependências, o que leva alguns minutos. Os arquivos enviados ficam em `backend/uploads/`.
+
+Para rodar **sem PostgreSQL** (banco H2 em memória, recriado a cada execução), use o perfil `h2`:
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
+```
+
+Testes (domínio + integração com MockMvc). Usam H2 em memória e **não precisam do PostgreSQL rodando**:
+```bash
+cd backend
+./mvnw test
+```
+
+### 3. Front-end (porta 5173)
+Em outro terminal:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Abra http://localhost:5173. O Vite repassa as chamadas `/api` para o back-end.
+
+### Usuários de exemplo (senha `123456` para todos)
+
+| Perfil | Matrícula | Situação de exemplo |
+|---|---|---|
+| Aluno | `202310001` | Feliphe: entregas em todos os estados e versão final ainda não enviada → **demonstra as user stories 1 e 2** |
+| Aluno | `202310002` | Ana: versão final já está com o orientador |
+| Aluno | `202310003` | Lucas: versão final já encaminhada à banca |
+| Aluno | `202310004` | Rafael: TCC no início → **bom para demonstrar a Sprint 4** (solicitar, revisar, corrigir e concluir) |
+| Orientador | `prof001` | Jorge: orientador dos alunos acima → **demonstra a user story 3** (encaminhar a versão final da Ana) |
+| Orientador | `prof002` | Marina: outra orientadora (serve para testar as permissões) |
+| Avaliador | `aval001`, `aval002`, `aval003` | Ricardo, Julia e Claudia (banca) |
+
+### Roteiro de demonstração — Sprint 4
+1. Entre como `prof001` e abra o TCC do **Rafael**. Clique em *Solicitar entrega*, preencha título, descrição e prazo e confirme.
+2. Entre como `202310004` (Rafael). A entrega aparece como *Pendente*. Envie um PDF para revisão.
+3. Volte como `prof001`. Clique em *Revisar entrega*, escolha *Solicitar correções*, escreva o parecer e as correções e, se quiser, anexe um documento revisado.
+4. Como Rafael, veja a correção (e baixe o documento revisado clicando no título da entrega) e reenvie. O envio vira a versão 2.
+5. Como `prof001`, revise de novo e escolha *Aprovar e concluir*. A entrega fica *Concluída* e tudo aparece no histórico.
+
+Também dá para revisar a Entrega 04 do Feliphe, que já vem *Em revisão* nos dados de exemplo.
+
+### Roteiro de demonstração — Sprint 3
+1. Entre como `202310001`. Em **Minhas entregas**, clique em *Enviar trabalho* na Entrega 05, anexe um PDF e clique em *Enviar para revisão*.
+2. Na Entrega 03 (correção solicitada), faça *Salvar como rascunho* e depois *Enviar para revisão*. O envio vira a versão 2.
+3. Em **Versão final e banca**, anexe um PDF e clique em *Encaminhar para o professor*.
+4. Saia e entre como `prof001`. O sininho mostra os avisos. Abra o TCC da Ana, marque os avaliadores e clique em *Encaminhar para a banca*.
+5. Entre como `aval003`. O trabalho aparece em **Trabalhos recebidos**, com o PDF para baixar.
+
+## Estrutura
+
+```
+backend/src/main/java/br/edu/uvv/sgtcc/
+├── domain/       entidades e regras (Usuario abstrata → Aluno, ProfessorOrientador, ProfessorAvaliador;
+│                 Tcc, Entrega, Envio, Revisao, Correcao, VersaoFinal, RegistroHistorico, Notificacao, enums)
+├── repository/   interfaces Spring Data JPA
+├── service/      casos de uso (EntregaService, OrientacaoService, VersaoFinalService, TccService...) e permissões
+├── controller/   endpoints REST
+├── dto/          records de entrada/saída da API
+├── exception/    exceções de negócio + TratadorDeErros (JSON padronizado)
+└── config/       Clock, BCrypt, CORS e DadosDeExemplo
+frontend/src/
+├── pages/aluno | professor | avaliador
+├── components/   Layout, TabelaEntregas, SeletorArquivo, Timeline, Notificacoes...
+└── api.js        cliente HTTP
+```
+
+### Conceitos de POO aplicados
+- **Herança e polimorfismo:** `Usuario` é abstrata e cada subclasse implementa `getPerfil()`. No banco, a herança é JOINED, como no DER.
+- **Encapsulamento / modelo rico:** as listas são expostas como somente leitura. A situação de `Entrega` e de `VersaoFinal` só muda pelos métodos de negócio, que validam as transições (por exemplo, `garantirQuePermiteEnvio()`).
+- **Agregado:** o `Tcc` cria as entregas e registra o histórico. Assim, todo evento importante fica no histórico sem depender do controller e continua acessível mesmo se o orientador mudar (US12/US13).
+- **Enum com comportamento:** `SituacaoEntrega.permiteEnvio()` e `permiteRevisao()`.
+- **Objeto de valor:** `ArquivoArmazenado` (`@Embeddable`).
+- **Injeção de dependência:** os serviços recebem repositórios, `Clock` e `PasswordEncoder` pelo construtor, o que facilita os testes.
+
+## Simplificações atuais
+- **Autenticação:** o login confere a senha (com hash BCrypt), e depois o front-end envia o id do usuário no cabeçalho `X-Usuario-Id`. Os serviços verificam o perfil e se o usuário é dono do recurso. Isso **não é seguro para produção**. O próximo passo é trocar o cabeçalho por JWT com Spring Security, sem mexer nos serviços.
+- **Banco:** o esquema é criado e atualizado pelo Hibernate (`ddl-auto=update`). Numa versão final, o ideal seria versionar o esquema com Flyway.
+- **Próximas sprints:** gerenciar o TCC (US01), completar a lista de orientandos (US02) e troca de orientador com acesso ao histórico (US12/US13). O histórico já fica no TCC e não se perde na troca.

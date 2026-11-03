@@ -1,0 +1,54 @@
+#!/bin/sh
+# ----------------------------------------------------------------------------
+# Maven Wrapper simplificado do SGTCC.
+# Baixa o Maven (versao definida abaixo, ou em .mvn/wrapper/maven-wrapper.properties
+# se existir) para ~/.m2/wrapper/dists na primeira execucao e repassa os argumentos.
+# Uso: ./mvnw spring-boot:run   |   ./mvnw test
+# Requer: Java 17+ (JDK) e curl ou wget.
+# ----------------------------------------------------------------------------
+set -e
+
+BASEDIR=$(cd "$(dirname "$0")" && pwd)
+URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.tar.gz"
+PROPS="$BASEDIR/.mvn/wrapper/maven-wrapper.properties"
+if [ -f "$PROPS" ]; then
+  URL_PROPS=$(sed -n 's/^distributionUrl=//p' "$PROPS" | tr -d '\r')
+  [ -n "$URL_PROPS" ] && URL="$URL_PROPS"
+fi
+ARQUIVO=$(basename "$URL")
+NOME=${ARQUIVO%-bin.tar.gz}
+DESTINO="${MAVEN_USER_HOME:-$HOME/.m2}/wrapper/dists/$NOME"
+MVN="$DESTINO/$NOME/bin/mvn"
+
+if ! command -v java >/dev/null 2>&1 && [ -z "$JAVA_HOME" ]; then
+  echo "Erro: Java nao encontrado. Instale um JDK 17 ou superior (Fedora: sudo dnf install java-21-openjdk-devel)." >&2
+  exit 1
+fi
+
+if [ ! -x "$MVN" ]; then
+  echo "Baixando $NOME (somente na primeira vez)..."
+  mkdir -p "$DESTINO"
+  TMP="$DESTINO/$ARQUIVO.part"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fL --progress-bar -o "$TMP" "$URL"
+    ESPERADO=$(curl -fsSL "$URL.sha512" 2>/dev/null | awk '{print $1}')
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q --show-progress -O "$TMP" "$URL"
+    ESPERADO=$(wget -qO- "$URL.sha512" 2>/dev/null | awk '{print $1}')
+  else
+    echo "Erro: instale curl ou wget para baixar o Maven." >&2
+    exit 1
+  fi
+  if [ -n "$ESPERADO" ] && command -v sha512sum >/dev/null 2>&1; then
+    OBTIDO=$(sha512sum "$TMP" | awk '{print $1}')
+    if [ "$OBTIDO" != "$ESPERADO" ]; then
+      rm -f "$TMP"
+      echo "Erro: o arquivo baixado esta corrompido (checksum diferente). Tente novamente." >&2
+      exit 1
+    fi
+  fi
+  tar -xzf "$TMP" -C "$DESTINO"
+  rm -f "$TMP"
+fi
+
+exec "$MVN" -f "$BASEDIR/pom.xml" "$@"

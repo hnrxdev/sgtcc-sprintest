@@ -1,0 +1,74 @@
+import { useMemo, useState } from 'react'
+import { AlertTriangle, CheckCircle2, ClipboardList, FileUp, GraduationCap, Send } from 'lucide-react'
+import { dataHora } from '../format.js'
+import { Vazio } from './Feedback.jsx'
+
+const VISUAL = {
+  TCC_CADASTRADO: { icone: GraduationCap, tom: 'neutro' },
+  ENTREGA_SOLICITADA: { icone: ClipboardList, tom: 'neutro' },
+  ENTREGA_ENVIADA: { icone: FileUp, tom: 'envio' },
+  REVISAO_APROVADA: { icone: CheckCircle2, tom: 'sucesso' },
+  CORRECAO_SOLICITADA: { icone: AlertTriangle, tom: 'perigo' },
+  VERSAO_FINAL_ENVIADA: { icone: Send, tom: 'envio' },
+  VERSAO_FINAL_ENCAMINHADA: { icone: GraduationCap, tom: 'banca' },
+}
+
+const FILTROS = [
+  { id: 'todos', rotulo: 'Todos os registros', tipos: null },
+  { id: 'envios', rotulo: 'Envios', tipos: ['ENTREGA_ENVIADA'] },
+  { id: 'revisoes', rotulo: 'Revisões', tipos: ['REVISAO_APROVADA', 'CORRECAO_SOLICITADA'] },
+  { id: 'final', rotulo: 'Versão final e banca', tipos: ['VERSAO_FINAL_ENVIADA', 'VERSAO_FINAL_ENCAMINHADA'] },
+  { id: 'solicitacoes', rotulo: 'Solicitações', tipos: ['TCC_CADASTRADO', 'ENTREGA_SOLICITADA'] },
+]
+
+/** Linha do tempo do histórico do TCC, com filtros (US10/US11 — base para as próximas sprints). */
+export default function Timeline({ registros, comFiltros = true, limite }) {
+  const [filtro, setFiltro] = useState('todos')
+
+  const visiveis = useMemo(() => {
+    const tipos = FILTROS.find((f) => f.id === filtro)?.tipos
+    const filtrados = tipos ? registros.filter((r) => tipos.includes(r.tipo)) : registros
+    return limite ? filtrados.slice(0, limite) : filtrados
+  }, [registros, filtro, limite])
+
+  return (
+    <div>
+      {comFiltros && (
+        <div className="filtros" role="tablist">
+          {FILTROS.map((f) => (
+            <button
+              key={f.id}
+              role="tab"
+              aria-selected={filtro === f.id}
+              className={`chip ${filtro === f.id ? 'chip--ativo' : ''}`}
+              onClick={() => setFiltro(f.id)}
+            >
+              {f.rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+      {visiveis.length === 0 ? (
+        <Vazio titulo="Nenhum registro">Ainda não há eventos deste tipo no histórico.</Vazio>
+      ) : (
+        <ol className="timeline">
+          {visiveis.map((r) => {
+            const { icone: Icone, tom } = VISUAL[r.tipo] || VISUAL.ENTREGA_SOLICITADA
+            return (
+              <li key={r.id} className="timeline__item">
+                <div className={`timeline__icone timeline__icone--${tom}`}>
+                  <Icone size={19} />
+                </div>
+                <div>
+                  <div className="timeline__data">{dataHora(r.dataHora)}</div>
+                  <div className="timeline__texto">{r.descricao}</div>
+                  <div className="timeline__autor">por {r.autor}</div>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </div>
+  )
+}
