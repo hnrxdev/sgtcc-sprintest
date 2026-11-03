@@ -73,7 +73,7 @@ public class VersaoFinalService {
         }
 
         tcc.enviarVersaoFinalAoOrientador(armazenado, observacoes, LocalDateTime.now(clock));
-        tccRepository.saveAndFlush(tcc);
+        tccRepository.flush();
 
         notificacaoService.notificar(tcc.getOrientador(),
                 tcc.getAluno().getNome() + " enviou a versão final do TCC \"" + tcc.getTema()
@@ -96,7 +96,7 @@ public class VersaoFinalService {
         }
 
         tcc.encaminharVersaoFinalParaBanca(banca, request.observacoes(), LocalDateTime.now(clock));
-        tccRepository.saveAndFlush(tcc);
+        tccRepository.flush();
 
         String nomesBanca = banca.stream().map(Usuario::getNome).collect(Collectors.joining(", "));
         String trabalho = "\"" + tcc.getTema() + "\" (" + tcc.getAluno().getNome() + ")";

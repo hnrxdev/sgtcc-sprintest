@@ -2,7 +2,7 @@
 
 Projeto da disciplina de Programação Orientada a Objetos 2 (UVV — Ciência da Computação).
 
-- **Back-end:** Java 17 + Spring Boot 3.5 (Web, Data JPA, Validation), banco **PostgreSQL** no localhost (H2 nos testes)
+- **Back-end:** Java 17 + Spring Boot 3.5 (Web, Data JPA, Validation), banco **PostgreSQL** no localhost
 - **Front-end:** React 18 + Vite + React Router, baseado no protótipo do Figma (Sprint 2)
 
 ## Sprint 4 — user stories implementadas
@@ -54,32 +54,15 @@ Junto com as três, entraram o que elas precisavam para serem demonstradas:
 - Node.js 20 ou superior (`node -v`)
 - **Não é preciso instalar o Maven:** o projeto traz o Maven Wrapper (`./mvnw`), que baixa o Maven 3.9.11 para `~/.m2/wrapper` na primeira execução. No Windows, use `mvnw.cmd`. Se aparecer "Permissão negada", rode `chmod +x mvnw` uma vez.
 
-### 1. Banco PostgreSQL (localhost:5432)
-O back-end espera um banco `sgtcc` no `localhost:5432`, com usuário `postgres` e senha `postgres`. Escolha uma das opções:
-
-**Opção A — contêiner com Podman (já vem no Fedora) ou Docker**, sem instalar nada:
+### 1. Banco PostgreSQL
+Ligue o PostgreSQL e tenha um banco chamado `sgtcc` (usuário `postgres`, senha `postgres`):
 ```bash
-podman run -d --name sgtcc-db -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sgtcc \
-  docker.io/library/postgres:16
-# nos próximos dias, basta: podman start sgtcc-db
+sudo systemctl start postgresql
+sudo -u postgres createdb sgtcc      # só na primeira vez
 ```
+Se o seu usuário ou senha forem outros, troque em `backend/src/main/resources/application.properties`.
 
-**Opção B — PostgreSQL instalado no Fedora:**
-```bash
-sudo dnf install postgresql-server
-sudo postgresql-setup --initdb
-# o Fedora vem com autenticação "ident"; troque por senha:
-sudo sed -i 's/ident$/scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
-sudo systemctl enable --now postgresql
-sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
-sudo -u postgres createdb sgtcc
-```
-
-Se o seu banco usar outro usuário, senha ou nome, não precisa editar arquivo nenhum. Basta definir as variáveis antes de rodar:
-`export SGTCC_DB_URL=jdbc:postgresql://localhost:5432/sgtcc SGTCC_DB_USUARIO=meuusuario SGTCC_DB_SENHA=minhasenha`
-
-As tabelas são criadas automaticamente na primeira execução (`ddl-auto=update`), e os dados de exemplo só são carregados se o banco estiver vazio. Os dados ficam salvos entre as execuções. Para recomeçar do zero, apague e recrie o banco (`dropdb sgtcc && createdb sgtcc`, ou `podman rm -f sgtcc-db` e rode o comando da opção A de novo).
+As tabelas são criadas sozinhas na primeira execução, e os dados de exemplo são carregados quando o banco está vazio.
 
 ### 2. Back-end (porta 8080)
 ```bash
@@ -88,16 +71,12 @@ cd backend
 ```
 Na primeira execução o wrapper baixa o Maven e as dependências, o que leva alguns minutos. Os arquivos enviados ficam em `backend/uploads/`.
 
-Para rodar **sem PostgreSQL** (banco H2 em memória, recriado a cada execução), use o perfil `h2`:
-```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
-```
-
-Testes (domínio + integração com MockMvc). Usam H2 em memória e **não precisam do PostgreSQL rodando**:
+Testes (domínio + integração com MockMvc). Com o PostgreSQL ligado e o sistema **parado**:
 ```bash
 cd backend
 ./mvnw test
 ```
+**Atenção:** os testes apagam e recriam os dados do banco `sgtcc`, voltando aos dados de exemplo.
 
 ### 3. Front-end (porta 5173)
 Em outro terminal:

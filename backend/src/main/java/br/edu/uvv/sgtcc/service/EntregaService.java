@@ -68,7 +68,8 @@ public class EntregaService {
                     tcc.getAluno().getNome() + " enviou a " + entrega.getTitulo() + " (versão " + envio.getVersao()
                             + ") para revisão.", tcc.getId());
         }
-        entregaRepository.saveAndFlush(entrega); // gera os ids dos envios para a resposta
+        // flush (e não saveAndFlush, que faz merge e gravaria uma cópia): preenche os ids dos envios
+        entregaRepository.flush();
 
         int numero = tcc.getEntregas().indexOf(entrega) + 1;
         return EntregaDTO.de(entrega, numero, LocalDate.now(clock), true);

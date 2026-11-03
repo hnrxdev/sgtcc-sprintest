@@ -53,6 +53,7 @@ class FluxoSprint4Test {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.situacao").value("PENDENTE"))
                 .andExpect(jsonPath("$.prazo").value(prazo))
+                .andExpect(jsonPath("$.id").isNumber())
                 .andReturn().getResponse().getContentAsString();
         long entregaId = JsonPath.<Number>read(criada, "$.id").longValue();
 

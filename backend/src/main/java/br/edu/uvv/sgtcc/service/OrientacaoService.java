@@ -66,7 +66,8 @@ public class OrientacaoService {
 
         Entrega entrega = tcc.solicitarEntrega(request.titulo(), request.descricao(), request.prazo(),
                 LocalDateTime.now(clock));
-        tccRepository.saveAndFlush(tcc); // gera o id da nova entrega
+        // flush (e não saveAndFlush, que faz merge e gravaria uma cópia): preenche o id da nova entrega
+        tccRepository.flush();
 
         notificacaoService.notificar(tcc.getAluno(),
                 tcc.getOrientador().getNome() + " solicitou a " + entrega.getTitulo() + " com prazo para "
@@ -90,7 +91,7 @@ public class OrientacaoService {
         entrega.validarRevisao(resultado, parecer, correcoes); // antes de gravar o arquivo em disco
         ArquivoArmazenado arquivo = armazenamento.salvar(documentoRevisado, ArmazenamentoArquivoService.PDF_OU_DOCX);
         entrega.registrarRevisao(resultado, parecer, correcoes, arquivo, LocalDateTime.now(clock));
-        entregaRepository.saveAndFlush(entrega);
+        entregaRepository.flush();
 
         String mensagem = resultado == ResultadoRevisao.APROVADO
                 ? tcc.getOrientador().getNome() + " aprovou a " + entrega.getTitulo() + ". Entrega concluída!"

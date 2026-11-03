@@ -53,13 +53,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- H2 em memória: usado nos testes e no perfil "h2" (rodar sem PostgreSQL) -->
-        <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-
         <!-- Testes (JUnit 5, MockMvc, AssertJ) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

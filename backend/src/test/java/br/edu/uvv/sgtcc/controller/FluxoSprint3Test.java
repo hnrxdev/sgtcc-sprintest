@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Teste de integração (API + serviços + JPA + H2) das três user stories da Sprint 3,
+ * Teste de integração (API + serviços + JPA + PostgreSQL) das três user stories da Sprint 3,
  * usando os dados de exemplo carregados na inicialização.
  * Cada teste usa uma entrega/TCC diferente para não depender da ordem de execução.
  */
@@ -51,6 +51,7 @@ class FluxoSprint3Test {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.situacao").value("EM_REVISAO"))
                 .andExpect(jsonPath("$.envios[0].versao").value(1))
+                .andExpect(jsonPath("$.envios[0].id").isNumber())
                 .andExpect(jsonPath("$.envios[0].nomeArquivo").value("sprint3.pdf"))
                 .andExpect(jsonPath("$.envios[0].dataEnvio").exists());
 
@@ -87,7 +88,8 @@ class FluxoSprint3Test {
                         .header(USUARIO, aluno))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.situacao").value("CORRECAO_SOLICITADA"))
-                .andExpect(jsonPath("$.rascunho.nomeArquivo").value("prototipo_v2.docx"));
+                .andExpect(jsonPath("$.rascunho.nomeArquivo").value("prototipo_v2.docx"))
+                .andExpect(jsonPath("$.rascunho.id").isNumber());
 
         // envia o rascunho salvo, sem anexar arquivo novo
         mvc.perform(multipart("/api/entregas/{id}/envios", entregaId)
