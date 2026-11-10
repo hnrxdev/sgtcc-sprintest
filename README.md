@@ -49,6 +49,8 @@ Junto com as três, entraram o que elas precisavam para serem demonstradas:
 
 ## Como rodar
 
+> **Primeira vez rodando o projeto?** Siga o passo a passo completo em [COMO_RODAR.md](COMO_RODAR.md), com o que instalar no Windows, Linux e macOS, como funciona o banco e as soluções para erros comuns.
+
 ### Pré-requisitos
 - JDK 17 ou superior (`javac -version`). No Fedora: `sudo dnf install java-21-openjdk-devel`
 - Node.js 20 ou superior (`node -v`)
