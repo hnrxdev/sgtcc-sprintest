@@ -94,7 +94,7 @@ spring.datasource.password=postgres
 ## 3. Baixar o projeto
 
 ```bash
-git clone <link-do-repositório>
+git clone https://github.com/carminatii/SGTCC_POO2.git
 cd SGTCC_POO2
 ```
 
