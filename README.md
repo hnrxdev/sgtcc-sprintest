@@ -5,6 +5,26 @@ Projeto da disciplina de Programação Orientada a Objetos 2 (UVV — Ciência d
 - **Back-end:** Java 17 + Spring Boot 3.5 (Web, Data JPA, Validation), banco **PostgreSQL** no localhost
 - **Front-end:** React 18 + Vite + React Router, baseado no protótipo do Figma (Sprint 2)
 
+## Sprint 5 — user stories implementadas
+
+| User story | Onde está no front-end | API | Regra de domínio |
+|---|---|---|---|
+| **Professor cadastra o TCC de um aluno** (US01) | Professor → *Meus orientandos* → *Cadastrar TCC* | `POST /api/tccs` (JSON: `alunoId`, `tema`, `dataInicio`) e `GET /api/alunos-sem-tcc` | `Tcc.cadastrar()` |
+| **Professor edita o tema e a situação do TCC** (US01) | Tela do TCC → *Editar TCC* | `PUT /api/tccs/{id}` (JSON: `tema`, `situacao`, `motivo`) | `Tcc.alterarTema()` e `Tcc.alterarSituacao()` |
+| **Professor visualiza seus alunos orientados** (US02) | *Meus orientandos*: filtros, busca e destaque "Precisa da sua ação" | `GET /api/orientandos` (com `comPendencias` e `entregasAtrasadas`) | `TccResumoDTO.de()` |
+
+### Critérios de aceite atendidos
+- **US01, cadastro:** o professor escolhe um aluno que ainda não tem TCC em andamento e informa o tema e a data de início. Ele passa a ser o orientador e o aluno é notificado. Um aluno não pode ter dois TCCs em andamento, o tema é obrigatório (até 300 caracteres) e a data de início não pode estar no futuro.
+- **US01, edição:**
+  - o tema só muda com o TCC em andamento;
+  - **concluir** exige que a versão final já tenha sido encaminhada à banca;
+  - **cancelar** e **reabrir** exigem um motivo.
+  - Toda mudança fica no histórico e avisa o aluno. TCC concluído ou cancelado não recebe novas entregas, envios nem revisões.
+- **US02:**
+  - a lista mostra tema, situação, progresso das entregas, data de início, próxima entrega e entregas atrasadas;
+  - tem filtros *Todos*, *Com pendências*, *Em andamento*, *Concluídos* e *Cancelados*, com a quantidade em cada um;
+  - os alunos que precisam de uma ação do professor (entrega aguardando revisão ou versão final para encaminhar) aparecem primeiro, destacados.
+
 ## Sprint 4 — user stories implementadas
 
 | User story | Onde está no front-end | API | Regra de domínio |
@@ -97,9 +117,20 @@ Abra http://localhost:5173. O Vite repassa as chamadas `/api` para o back-end.
 | Aluno | `202310002` | Ana: versão final já está com o orientador |
 | Aluno | `202310003` | Lucas: versão final já encaminhada à banca |
 | Aluno | `202310004` | Rafael: TCC no início → **bom para demonstrar a Sprint 4** (solicitar, revisar, corrigir e concluir) |
+
+Para demonstrar a Sprint 5, crie um aluno novo pela tela de login (*Cadastrar*): ele ainda não tem TCC.
 | Orientador | `prof001` | Jorge: orientador dos alunos acima → **demonstra a user story 3** (encaminhar a versão final da Ana) |
 | Orientador | `prof002` | Marina: outra orientadora (serve para testar as permissões) |
 | Avaliador | `aval001`, `aval002`, `aval003` | Ricardo, Julia e Claudia (banca) |
+
+### Roteiro de demonstração — Sprint 5
+1. Na tela de login, clique em *Cadastrar* e crie um aluno novo.
+2. Entre como `prof001`. Em *Meus orientandos*, mostre os filtros e o destaque *Precisa da sua ação* (Ana e Feliphe).
+3. Clique em *Cadastrar TCC*, escolha o aluno novo, escreva o tema e confirme.
+4. Abra o TCC dele, clique em *Editar TCC* e mude o tema. A mudança aparece no histórico.
+5. Em *Editar TCC*, tente marcar *Concluído*: o sistema explica que falta a banca. Marque *Cancelado* e informe o motivo. A tela mostra o aviso e esconde *Solicitar entrega*.
+6. Entre como o aluno novo: ele vê o aviso de TCC cancelado e não consegue enviar nada.
+7. Volte como `prof001` e reabra o TCC (filtro *Cancelados* → *Editar TCC* → *Em andamento* com motivo).
 
 ### Roteiro de demonstração — Sprint 4
 1. Entre como `prof001` e abra o TCC do **Rafael**. Clique em *Solicitar entrega*, preencha título, descrição e prazo e confirme.
@@ -124,7 +155,7 @@ backend/src/main/java/br/edu/uvv/sgtcc/
 ├── domain/       entidades e regras (Usuario abstrata → Aluno, ProfessorOrientador, ProfessorAvaliador;
 │                 Tcc, Entrega, Envio, Revisao, Correcao, VersaoFinal, RegistroHistorico, Notificacao, enums)
 ├── repository/   interfaces Spring Data JPA
-├── service/      casos de uso (EntregaService, OrientacaoService, VersaoFinalService, TccService...) e permissões
+├── service/      casos de uso (EntregaService, OrientacaoService, GestaoTccService, VersaoFinalService, TccService...) e permissões
 ├── controller/   endpoints REST
 ├── dto/          records de entrada/saída da API
 ├── exception/    exceções de negócio + TratadorDeErros (JSON padronizado)
@@ -146,4 +177,4 @@ frontend/src/
 ## Simplificações atuais
 - **Autenticação:** o login confere a senha (com hash BCrypt), e depois o front-end envia o id do usuário no cabeçalho `X-Usuario-Id`. Os serviços verificam o perfil e se o usuário é dono do recurso. Isso **não é seguro para produção**. O próximo passo é trocar o cabeçalho por JWT com Spring Security, sem mexer nos serviços.
 - **Banco:** o esquema é criado e atualizado pelo Hibernate (`ddl-auto=update`). Numa versão final, o ideal seria versionar o esquema com Flyway.
-- **Próximas sprints:** gerenciar o TCC (US01), completar a lista de orientandos (US02) e troca de orientador com acesso ao histórico (US12/US13). O histórico já fica no TCC e não se perde na troca.
+- **Próxima sprint:** troca de orientador com acesso ao histórico (US12/US13). O histórico já fica no TCC e não se perde na troca.

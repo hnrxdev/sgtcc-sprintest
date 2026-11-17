@@ -6,6 +6,7 @@ import TabelaEntregas from '../../components/TabelaEntregas.jsx'
 import DetalheEntregaModal from '../../components/DetalheEntrega.jsx'
 import SeletorArquivo from '../../components/SeletorArquivo.jsx'
 import Arquivo from '../../components/Arquivo.jsx'
+import { AvisoTccEncerrado } from '../../components/CabecalhoTcc.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { Carregando, ErroCarregamento, Vazio } from '../../components/Feedback.jsx'
 import { useToast } from '../../components/Toast.jsx'
@@ -33,11 +34,11 @@ export default function MinhasEntregas() {
 
   // Seleciona a entrega vinda do dashboard (?entrega=) ou a primeira que aceita envio.
   useEffect(() => {
-    if (!entregas.length || selecionadaId) return
+    if (!entregas.length || selecionadaId || tcc.dados?.situacao !== 'EM_ANDAMENTO') return
     const pedida = Number(parametros.get('entrega'))
     const alvo = entregas.find((e) => e.id === pedida) || entregas.find((e) => e.situacao === 'CORRECAO_SOLICITADA') || entregas.find((e) => e.situacao === 'PENDENTE')
     if (alvo) setSelecionadaId(alvo.id)
-  }, [entregas, parametros, selecionadaId])
+  }, [entregas, parametros, selecionadaId, tcc.dados])
 
   function selecionar(entrega) {
     setSelecionadaId(entrega.id)
@@ -76,7 +77,8 @@ export default function MinhasEntregas() {
   if (tcc.carregando && !tcc.dados) return <Layout titulo="Minhas entregas"><Carregando /></Layout>
   if (tcc.erro) return <Layout titulo="Minhas entregas"><ErroCarregamento erro={tcc.erro} aoTentarDeNovo={tcc.recarregar} /></Layout>
 
-  const podeEnviar = selecionada && ['PENDENTE', 'CORRECAO_SOLICITADA'].includes(selecionada.situacao)
+  const tccEncerrado = tcc.dados.situacao !== 'EM_ANDAMENTO' // Sprint 5: TCC concluído ou cancelado
+  const podeEnviar = !tccEncerrado && selecionada && ['PENDENTE', 'CORRECAO_SOLICITADA'].includes(selecionada.situacao)
   const ultimaCorrecao = selecionada?.situacao === 'CORRECAO_SOLICITADA' ? selecionada.envios[selecionada.envios.length - 1]?.revisao : null
 
   return (
@@ -90,7 +92,7 @@ export default function MinhasEntregas() {
             </div>
           </div>
           {entregas.length ? (
-            <TabelaEntregas entregas={entregas} selecionadaId={selecionadaId} aoEnviar={selecionar} aoVerDetalhes={setDetalhe} />
+            <TabelaEntregas entregas={entregas} selecionadaId={selecionadaId} aoEnviar={selecionar} aoVerDetalhes={setDetalhe} somenteLeitura={tccEncerrado} />
           ) : (
             <Vazio titulo="Nenhuma entrega solicitada ainda">Quando o orientador solicitar uma entrega, ela aparecerá aqui.</Vazio>
           )}
@@ -99,13 +101,15 @@ export default function MinhasEntregas() {
         <aside className="card" aria-label="Nova entrega">
           <h2 className="card__titulo">Nova entrega</h2>
 
-          {!selecionada && (
+          {tccEncerrado && <AvisoTccEncerrado situacao={tcc.dados.situacao} />}
+
+          {!tccEncerrado && !selecionada && (
             <Vazio icone={MousePointerClick} titulo="Selecione uma entrega">
               Escolha na tabela uma entrega pendente ou com correção solicitada.
             </Vazio>
           )}
 
-          {selecionada && (
+          {!tccEncerrado && selecionada && (
             <div className="formulario mt-16">
               <div>
                 <div className="linha linha--entre">

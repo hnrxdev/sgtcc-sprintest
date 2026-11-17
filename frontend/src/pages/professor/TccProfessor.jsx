@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, ClipboardCheck, ClipboardPlus, GraduationCap, Hourglass, Send } from 'lucide-react'
+import { ArrowLeft, Ban, CheckCircle2, ClipboardCheck, ClipboardPlus, GraduationCap, Hourglass, Pencil, Send } from 'lucide-react'
 import Layout from '../../components/Layout.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import Arquivo from '../../components/Arquivo.jsx'
@@ -15,6 +15,7 @@ import { data, dataHora, iniciais } from '../../format.js'
 import { Etapas, MembrosBanca } from '../aluno/VersaoFinal.jsx'
 import SolicitarEntregaModal from './SolicitarEntregaModal.jsx'
 import RevisarEntregaModal from './RevisarEntregaModal.jsx'
+import EditarTccModal from './EditarTccModal.jsx'
 
 /** US14 — Professor encaminha a versão final do aluno para a banca de avaliadores. */
 function EncaminharBanca({ tcc, aoEncaminhar }) {
@@ -110,6 +111,7 @@ export default function TccProfessor() {
   const historico = useCarregar(`/tccs/${tccId}/historico`)
   const [solicitando, setSolicitando] = useState(false)
   const [revisando, setRevisando] = useState(null)
+  const [editando, setEditando] = useState(false)
 
   if (tcc.carregando && !tcc.dados) return <Layout titulo="Acompanhamento do TCC"><Carregando /></Layout>
   if (tcc.erro) return <Layout titulo="Acompanhamento do TCC"><ErroCarregamento erro={tcc.erro} aoTentarDeNovo={tcc.recarregar} /></Layout>
@@ -124,6 +126,13 @@ export default function TccProfessor() {
     tcc.recarregar() // recarrega para reordenar as entregas por prazo
     historico.recarregar()
     toast(`${entrega.titulo} solicitada. ${t.aluno.nome} foi notificado.`)
+  }
+
+  function aoEditar(atualizado) {
+    setEditando(false)
+    tcc.setDados(atualizado)
+    historico.recarregar()
+    toast('TCC atualizado. O aluno foi notificado.')
   }
 
   function aoRevisar(atualizada, resultado) {
@@ -148,7 +157,19 @@ export default function TccProfessor() {
               <div className="orientando__matricula">{t.aluno.matricula} · {t.aluno.curso} · {t.aluno.email}</div>
             </div>
             <StatusBadge status={t.situacao} grande />
+            <button className="btn btn--contorno btn--pequeno" onClick={() => setEditando(true)}>
+              <Pencil size={15} /> Editar TCC
+            </button>
           </div>
+          {!emAndamento && (
+            <div className={`aviso ${t.situacao === 'CONCLUIDO' ? 'aviso--sucesso' : 'aviso--perigo'} mt-16`}>
+              {t.situacao === 'CONCLUIDO' ? <CheckCircle2 size={18} /> : <Ban size={18} />}
+              <span>
+                Este TCC está <strong>{t.situacao === 'CONCLUIDO' ? 'concluído' : 'cancelado'}</strong>: não recebe novas entregas nem revisões.
+                O motivo está no histórico. Use “Editar TCC” para reabrir, se precisar.
+              </span>
+            </div>
+          )}
           <hr className="divisor" />
           <div className="ficha">
             <div className="ficha__linha"><span className="ficha__rotulo">Tema:</span><span className="ficha__tema">{t.tema}</span></div>
@@ -174,7 +195,9 @@ export default function TccProfessor() {
                   </button>
                 )}
               </div>
-              {t.entregas.length === 0 && <Vazio titulo="Nenhuma entrega solicitada">Use “Solicitar entrega” para criar a primeira.</Vazio>}
+              {t.entregas.length === 0 && (
+                <Vazio titulo="Nenhuma entrega solicitada">{emAndamento && 'Use “Solicitar entrega” para criar a primeira.'}</Vazio>
+              )}
               {t.entregas.map((e) => (
                 <div key={e.id} className={`detalhe-entrega ${e.situacao === 'EM_REVISAO' ? 'detalhe-entrega--destaque' : ''}`}>
                   <div className="detalhe-entrega__topo">
@@ -187,7 +210,7 @@ export default function TccProfessor() {
                     </div>
                     <div className="linha">
                       <StatusBadge status={e.situacao} />
-                      {e.situacao === 'EM_REVISAO' && (
+                      {emAndamento && e.situacao === 'EM_REVISAO' && (
                         <button className="btn btn--sucesso btn--pequeno" onClick={() => setRevisando(e)}>
                           <ClipboardCheck size={15} /> Revisar entrega
                         </button>
@@ -234,7 +257,7 @@ export default function TccProfessor() {
               </>
             )}
 
-            {vf.situacao === 'ENVIADA_AO_ORIENTADOR' && (
+            {emAndamento && vf.situacao === 'ENVIADA_AO_ORIENTADOR' && (
               <EncaminharBanca tcc={t} aoEncaminhar={(versaoFinal) => { tcc.setDados({ ...t, versaoFinal }); historico.recarregar() }} />
             )}
 
@@ -260,6 +283,7 @@ export default function TccProfessor() {
         </div>
       </div>
       {solicitando && <SolicitarEntregaModal tcc={t} aoFechar={() => setSolicitando(false)} aoSolicitar={aoSolicitar} />}
+      {editando && <EditarTccModal tcc={t} aoFechar={() => setEditando(false)} aoSalvar={aoEditar} />}
       {revisando && <RevisarEntregaModal entrega={revisando} aoFechar={() => setRevisando(null)} aoRevisar={aoRevisar} />}
     </Layout>
   )

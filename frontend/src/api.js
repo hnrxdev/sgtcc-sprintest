@@ -74,6 +74,7 @@ export const api = {
   get: (caminho) => requisitar(caminho),
   post: (caminho, body) => requisitar(caminho, { method: 'POST', body }),
   patch: (caminho, body) => requisitar(caminho, { method: 'PATCH', body }),
+  put: (caminho, body) => requisitar(caminho, { method: 'PUT', body }),
   enviarArquivo: (caminho, campos) => {
     const form = new FormData()
     Object.entries(campos).forEach(([chave, valor]) => {

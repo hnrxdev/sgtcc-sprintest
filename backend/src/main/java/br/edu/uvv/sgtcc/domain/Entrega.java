@@ -158,6 +158,7 @@ public class Entrega {
      * o documento revisado em disco.
      */
     public void validarRevisao(ResultadoRevisao resultado, String parecer, String descricaoCorrecao) {
+        tcc.garantirEmAndamento();
         if (!situacao.permiteRevisao()) {
             String motivo = switch (situacao) {
                 case CONCLUIDA -> "Esta entrega já foi concluída.";
@@ -202,6 +203,7 @@ public class Entrega {
 
     /** Público para o serviço validar antes de gravar o arquivo em disco. */
     public void garantirQuePermiteEnvio() {
+        tcc.garantirEmAndamento();
         if (!situacao.permiteEnvio()) {
             String motivo = situacao == SituacaoEntrega.EM_REVISAO
                     ? "Esta entrega já foi enviada e está aguardando a revisão do orientador."

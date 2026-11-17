@@ -83,7 +83,92 @@ public class Tcc {
                 "TCC cadastrado com o tema \"" + tema + "\"", orientador, dataInicio.atTime(9, 0));
     }
 
+    /**
+     * Sprint 5 — US01: o orientador cadastra o TCC de um aluno.
+     * Método fábrica: valida os dados antes de criar o objeto.
+     * (A regra "um TCC em andamento por aluno" depende do banco e fica no serviço.)
+     */
+    public static Tcc cadastrar(String tema, LocalDate dataInicio, Aluno aluno, ProfessorOrientador orientador,
+                                LocalDate hoje) {
+        String temaValido = validarTema(tema);
+        if (dataInicio == null) {
+            throw new RegraNegocioException("Informe a data de início do TCC.");
+        }
+        if (dataInicio.isAfter(hoje)) {
+            throw new RegraNegocioException("A data de início não pode estar no futuro.");
+        }
+        return new Tcc(temaValido, dataInicio, aluno, orientador);
+    }
+
     // ------------------------------------------------------------------ comportamento
+
+    /** Sprint 5 — US01: o orientador corrige ou muda o tema do TCC (só enquanto está em andamento). */
+    public void alterarTema(String novoTema, LocalDateTime momento) {
+        garantirEmAndamento();
+        String temaValido = validarTema(novoTema);
+        if (temaValido.equals(tema)) {
+            return;
+        }
+        registrarEvento(TipoEvento.TEMA_ALTERADO,
+                "Tema alterado de \"" + tema + "\" para \"" + temaValido + "\"", orientador, momento);
+        this.tema = temaValido;
+    }
+
+    /**
+     * Sprint 5 — US01: o orientador muda a situação do TCC.
+     * <ul>
+     *   <li>EM_ANDAMENTO → CONCLUIDO: só depois que a versão final foi encaminhada à banca;</li>
+     *   <li>EM_ANDAMENTO → CANCELADO: exige o motivo;</li>
+     *   <li>CONCLUIDO/CANCELADO → EM_ANDAMENTO (reabrir): exige o motivo.</li>
+     * </ul>
+     */
+    public void alterarSituacao(SituacaoTcc nova, String motivo, LocalDateTime momento) {
+        if (nova == null) {
+            throw new RegraNegocioException("Informe a nova situação do TCC.");
+        }
+        if (nova == situacao) {
+            return;
+        }
+        String motivoLimpo = motivo == null || motivo.isBlank() ? null : motivo.trim();
+        switch (nova) {
+            case CONCLUIDO -> {
+                garantirEmAndamento();
+                if (getSituacaoVersaoFinal() != SituacaoVersaoFinal.ENCAMINHADA_BANCA) {
+                    throw new RegraNegocioException(
+                            "Só é possível concluir o TCC depois que a versão final for encaminhada à banca.");
+                }
+                registrarEvento(TipoEvento.TCC_CONCLUIDO,
+                        "TCC concluído" + (motivoLimpo != null ? ": " + motivoLimpo : ""), orientador, momento);
+            }
+            case CANCELADO -> {
+                garantirEmAndamento();
+                exigirMotivo(motivoLimpo, "cancelar");
+                registrarEvento(TipoEvento.TCC_CANCELADO, "TCC cancelado: " + motivoLimpo, orientador, momento);
+            }
+            case EM_ANDAMENTO -> {
+                exigirMotivo(motivoLimpo, "reabrir");
+                registrarEvento(TipoEvento.TCC_REABERTO, "TCC reaberto: " + motivoLimpo, orientador, momento);
+            }
+        }
+        this.situacao = nova;
+    }
+
+    private static void exigirMotivo(String motivo, String acao) {
+        if (motivo == null) {
+            throw new RegraNegocioException("Informe o motivo para " + acao + " o TCC.");
+        }
+    }
+
+    private static String validarTema(String tema) {
+        if (tema == null || tema.isBlank()) {
+            throw new RegraNegocioException("Informe o tema do TCC.");
+        }
+        String limpo = tema.trim();
+        if (limpo.length() > 300) {
+            throw new RegraNegocioException("O tema deve ter no máximo 300 caracteres.");
+        }
+        return limpo;
+    }
 
     /** Sprint 4 — US03: o orientador solicita uma entrega ao aluno. */
     public Entrega solicitarEntrega(String titulo, String descricao, LocalDate prazo, LocalDateTime momento) {
@@ -139,7 +224,8 @@ public class Tcc {
         historico.add(new RegistroHistorico(this, tipo, descricao, autor.getNome(), momento));
     }
 
-    private void garantirEmAndamento() {
+    /** Pacote: Entrega usa para bloquear envios e revisões de TCC concluído ou cancelado. */
+    void garantirEmAndamento() {
         if (situacao != SituacaoTcc.EM_ANDAMENTO) {
             throw new RegraNegocioException("Este TCC não está em andamento.");
         }
@@ -157,6 +243,10 @@ public class Tcc {
 
     public boolean avaliadoPor(Long avaliadorId) {
         return versaoFinal != null && versaoFinal.temAvaliador(avaliadorId);
+    }
+
+    public boolean isEmAndamento() {
+        return situacao == SituacaoTcc.EM_ANDAMENTO;
     }
 
     public SituacaoVersaoFinal getSituacaoVersaoFinal() {

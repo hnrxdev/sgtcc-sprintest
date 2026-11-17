@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-/** Linha da lista "Meus orientandos" do professor. */
+/** Cartão da lista "Meus orientandos" do professor (US02). */
 public record TccResumoDTO(
         Long id,
         String tema,
@@ -21,12 +21,22 @@ public record TccResumoDTO(
         int entregasAguardandoRevisao,
         String proximaEntrega,
         LocalDate proximoPrazo,
-        SituacaoVersaoFinal situacaoVersaoFinal) {
+        SituacaoVersaoFinal situacaoVersaoFinal,
+        LocalDate dataInicio,
+        int entregasAtrasadas,
+        boolean comPendencias) {
 
-    public static TccResumoDTO de(Tcc tcc) {
+    /**
+     * @param hoje usado para contar as entregas atrasadas (Sprint 5 — US02)
+     */
+    public static TccResumoDTO de(Tcc tcc, LocalDate hoje) {
         List<Entrega> entregas = tcc.getEntregas();
         int concluidas = contar(entregas, SituacaoEntrega.CONCLUIDA);
         int emRevisao = contar(entregas, SituacaoEntrega.EM_REVISAO);
+        int atrasadas = (int) entregas.stream().filter(entrega -> entrega.isAtrasada(hoje)).count();
+        // "pendência" = algo esperando uma ação do orientador
+        boolean comPendencias = tcc.isEmAndamento()
+                && (emRevisao > 0 || tcc.getSituacaoVersaoFinal() == SituacaoVersaoFinal.ENVIADA_AO_ORIENTADOR);
         Optional<Entrega> proxima = entregas.stream()
                 .filter(entrega -> entrega.getSituacao().permiteEnvio())
                 .findFirst(); // a lista já vem ordenada por prazo
@@ -34,7 +44,10 @@ public record TccResumoDTO(
                 entregas.size(), concluidas, emRevisao,
                 proxima.map(Entrega::getTitulo).orElse(null),
                 proxima.map(Entrega::getPrazo).orElse(null),
-                tcc.getSituacaoVersaoFinal());
+                tcc.getSituacaoVersaoFinal(),
+                tcc.getDataInicio(),
+                atrasadas,
+                comPendencias);
     }
 
     private static int contar(List<Entrega> entregas, SituacaoEntrega situacao) {

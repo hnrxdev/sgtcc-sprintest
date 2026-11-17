@@ -63,7 +63,7 @@ export default function Dashboard() {
                 <div className="ficha__linha" style={{ marginBottom: 12 }}>
                   <span className="ficha__rotulo">Última entrega:</span>
                 </div>
-                <TabelaEntregas entregas={[ultima]} aoEnviar={irParaEnvio} aoVerDetalhes={setDetalhe} compacta />
+                <TabelaEntregas entregas={[ultima]} aoEnviar={irParaEnvio} aoVerDetalhes={setDetalhe} compacta somenteLeitura={t.situacao !== 'EM_ANDAMENTO'} />
               </>
             )}
           </CabecalhoTcc>
@@ -79,7 +79,7 @@ export default function Dashboard() {
               </Link>
             </div>
             {t.entregas.length ? (
-              <TabelaEntregas entregas={t.entregas} aoEnviar={irParaEnvio} aoVerDetalhes={setDetalhe} compacta />
+              <TabelaEntregas entregas={t.entregas} aoEnviar={irParaEnvio} aoVerDetalhes={setDetalhe} compacta somenteLeitura={t.situacao !== 'EM_ANDAMENTO'} />
             ) : (
               <Vazio titulo="Nenhuma entrega solicitada ainda" />
             )}

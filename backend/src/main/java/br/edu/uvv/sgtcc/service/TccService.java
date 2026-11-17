@@ -46,11 +46,14 @@ public class TccService {
         return TccDetalheDTO.de(tcc, hoje(), tcc.pertenceAoAluno(usuarioId));
     }
 
-    /** US02 (versão simples) — lista de orientandos, porta de entrada do professor. */
+    /** US02 — lista de orientandos, porta de entrada do professor (filtros e destaques ficam na tela). */
     @Transactional(readOnly = true)
     public List<TccResumoDTO> listarOrientandos(Long usuarioId) {
         usuarioService.exigirPerfil(usuarioId, Perfil.ORIENTADOR);
-        return tccRepository.listarPorOrientador(usuarioId).stream().map(TccResumoDTO::de).toList();
+        LocalDate hoje = hoje();
+        return tccRepository.listarPorOrientador(usuarioId).stream()
+                .map(tcc -> TccResumoDTO.de(tcc, hoje))
+                .toList();
     }
 
     @Transactional(readOnly = true)
