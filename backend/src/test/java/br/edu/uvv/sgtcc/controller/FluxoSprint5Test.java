@@ -38,7 +38,7 @@ class FluxoSprint5Test {
     private MockMvc mvc;
 
     @Test
-    void cadastrarEditarCancelarEReabrirTcc() throws Exception {
+    void cadastrarEditarReprovarEReabrirTcc() throws Exception {
         long professor = login("prof001");
         long aluno = cadastrarAluno("2025050001");
         String hoje = LocalDate.now().toString();
@@ -85,16 +85,16 @@ class FluxoSprint5Test {
         mvc.perform(get("/api/tccs/{id}/historico", tccId).header(USUARIO, professor))
                 .andExpect(jsonPath("$[0].tipo").value("TEMA_ALTERADO"));
 
-        // concluir sem banca é recusado; cancelar exige motivo
+        // concluir sem banca é recusado; reprovar exige motivo
         mvc.perform(editar(tccId, professor, "Sistema Web de Reserva de Laboratórios", "CONCLUIDO", null))
                 .andExpect(status().isUnprocessableEntity());
-        mvc.perform(editar(tccId, professor, "Sistema Web de Reserva de Laboratórios", "CANCELADO", null))
+        mvc.perform(editar(tccId, professor, "Sistema Web de Reserva de Laboratórios", "REPROVADO", null))
                 .andExpect(status().isUnprocessableEntity());
-        mvc.perform(editar(tccId, professor, "Sistema Web de Reserva de Laboratórios", "CANCELADO", "Aluno trancou"))
+        mvc.perform(editar(tccId, professor, "Sistema Web de Reserva de Laboratórios", "REPROVADO", "Aluno trancou"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.situacao").value("CANCELADO"));
+                .andExpect(jsonPath("$.situacao").value("REPROVADO"));
 
-        // TCC cancelado não recebe entregas
+        // TCC reprovado não recebe entregas
         mvc.perform(post("/api/tccs/{id}/entregas", tccId)
                         .header(USUARIO, professor)
                         .contentType(MediaType.APPLICATION_JSON)

@@ -67,7 +67,7 @@ export default function VersaoFinal() {
   const t = tcc.dados
   const vf = t.versaoFinal
   const pendentes = t.entregas.filter((e) => e.situacao !== 'CONCLUIDA').length
-  const emAndamento = t.situacao === 'EM_ANDAMENTO' // Sprint 5: TCC concluído/cancelado não recebe envios
+  const emAndamento = t.situacao === 'EM_ANDAMENTO' // Sprint 5: TCC concluído/reprovado não recebe envios
   const mostrarFormulario = emAndamento && (vf.situacao === 'AGUARDANDO_ENVIO' || (vf.situacao === 'ENVIADA_AO_ORIENTADOR' && substituindo))
 
   async function enviar() {

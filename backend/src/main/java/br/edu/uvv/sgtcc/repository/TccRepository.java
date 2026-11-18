@@ -11,7 +11,7 @@ import java.util.Optional;
 
 public interface TccRepository extends JpaRepository<Tcc, Long> {
 
-    /** TCC mais recente do aluno (um aluno pode ter tido um TCC cancelado antes). */
+    /** TCC mais recente do aluno (um aluno pode ter tido um TCC reprovado antes). */
     Optional<Tcc> findFirstByAlunoIdOrderByIdDesc(Long alunoId);
 
     /** Sprint 5 — regra "um aluno só pode ter um TCC em andamento". */

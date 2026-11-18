@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 /**
  * Sprint 5 — US01: o orientador edita o tema e/ou a situação do TCC.
  *
- * @param motivo obrigatório para cancelar ou reabrir; opcional para concluir
+ * @param motivo obrigatório para reprovar ou reabrir; opcional para concluir
  */
 public record EdicaoTccRequest(
         @NotBlank(message = "Informe o tema do TCC") @Size(max = 300, message = "O tema deve ter no máximo 300 caracteres") String tema,

@@ -3,7 +3,7 @@
 **User stories implementadas:**
 - **US01 — Gerenciar TCC:**
   - Professor cadastra o TCC de um aluno (aluno, tema e data de início).
-  - Professor edita o tema e a situação do TCC (em andamento, concluído ou cancelado).
+  - Professor edita o tema e a situação do TCC (em andamento, concluído ou reprovado).
 - **US02 — Visualizar alunos orientados:** Professor visualiza seus alunos orientados, com filtro por situação e destaque para as pendências.
 
 ---
@@ -78,7 +78,7 @@ public static Tcc cadastrar(String tema, LocalDate dataInicio, Aluno aluno,
         + "select t from Tcc t where t.aluno = a and t.situacao = :situacao) order by a.nome")
 List<Aluno> listarSemTccNaSituacao(@Param("situacao") SituacaoTcc situacao);
 ```
-Uma consulta JPQL com `not exists`: traz só os alunos que não têm TCC em andamento. Um aluno cujo TCC foi cancelado volta a aparecer.
+Uma consulta JPQL com `not exists`: traz só os alunos que não têm TCC em andamento. Um aluno cujo TCC foi reprovado volta a aparecer.
 
 ---
 
@@ -110,7 +110,7 @@ EM_ANDAMENTO ──────────────────────�
      │  ▲
      │  │ reabrir (exige motivo)
      ▼  │
-  CANCELADO   (cancelar exige motivo)
+  REPROVADO   (reprovar exige motivo)
 ```
 
 ```java
@@ -122,10 +122,10 @@ switch (nova) {
                 "Só é possível concluir o TCC depois que a versão final for encaminhada à banca.");
         registrarEvento(TipoEvento.TCC_CONCLUIDO, ...);
     }
-    case CANCELADO -> {
+    case REPROVADO -> {
         garantirEmAndamento();
-        exigirMotivo(motivoLimpo, "cancelar");
-        registrarEvento(TipoEvento.TCC_CANCELADO, "TCC cancelado: " + motivoLimpo, ...);
+        exigirMotivo(motivoLimpo, "reprovar");
+        registrarEvento(TipoEvento.TCC_REPROVADO, "TCC reprovado: " + motivoLimpo, ...);
     }
     case EM_ANDAMENTO -> {
         exigirMotivo(motivoLimpo, "reabrir");
@@ -138,7 +138,7 @@ this.situacao = nova;
 **Pontos para explicar:**
 - **Encapsulamento:** não existe `setSituacao()`. A situação só muda por `alterarSituacao()`, que valida a transição e registra no histórico.
 - **Conexão com as sprints anteriores:** concluir o TCC depende da versão final ter ido para a banca, que é a US14 da Sprint 3. Ou seja, o domínio garante a ordem certa do processo.
-- **Efeito em cascata:** com o TCC cancelado ou concluído, as regras que já existiam passam a bloquear tudo, porque `Entrega` também chama `tcc.garantirEmAndamento()`:
+- **Efeito em cascata:** com o TCC reprovado ou concluído, as regras que já existiam passam a bloquear tudo, porque `Entrega` também chama `tcc.garantirEmAndamento()`:
   ```java
   public void garantirQuePermiteEnvio() {
       tcc.garantirEmAndamento();   // Sprint 5
@@ -147,7 +147,7 @@ this.situacao = nova;
   ```
   Assim o aluno não envia arquivos, o professor não solicita nem revisa entregas e a versão final não é enviada. Tudo isso vem de uma regra só, em um lugar só.
 - **Reabrir:** o service confere antes se o aluno já não tem **outro** TCC em andamento. É mais uma regra que precisa do banco.
-- **Enum `TipoEvento`:** ganhou `TEMA_ALTERADO`, `TCC_CONCLUIDO`, `TCC_CANCELADO` e `TCC_REABERTO`, e o histórico mostra cada um com um ícone próprio.
+- **Enum `TipoEvento`:** ganhou `TEMA_ALTERADO`, `TCC_CONCLUIDO`, `TCC_REPROVADO` e `TCC_REABERTO`, e o histórico mostra cada um com um ícone próprio.
 
 ---
 
@@ -165,7 +165,7 @@ boolean comPendencias = tcc.isEmAndamento()
 O terceiro campo é a `dataInicio`.
 
 **Na tela (`Orientandos.jsx`):**
-- **Filtros:** *Todos*, *Com pendências*, *Em andamento*, *Concluídos* e *Cancelados*, cada um com a quantidade. Cada filtro é uma função:
+- **Filtros:** *Todos*, *Com pendências*, *Em andamento*, *Concluídos* e *Reprovados*, cada um com a quantidade. Cada filtro é uma função:
   ```js
   { id: 'pendencias', rotulo: 'Com pendências', aceita: (t) => t.comPendencias },
   ```
@@ -186,8 +186,8 @@ O terceiro campo é a `dataInicio`.
   - campo de tema e três opções de situação;
   - o campo de motivo aparece quando é preciso;
   - ao tentar concluir sem banca, avisa antes de enviar.
-- `TccProfessor.jsx`: botão **Editar TCC** e aviso quando o TCC está concluído ou cancelado. Nesses casos também esconde *Solicitar entrega*, *Revisar entrega* e *Encaminhar para a banca*.
-- Telas do aluno: mostram o aviso "Seu TCC foi cancelado/concluído" e deixam a tabela de entregas só para consulta.
+- `TccProfessor.jsx`: botão **Editar TCC** e aviso quando o TCC está concluído ou reprovado. Nesses casos também esconde *Solicitar entrega*, *Revisar entrega* e *Encaminhar para a banca*.
+- Telas do aluno: mostram o aviso "Seu TCC foi reprovado/concluído" e deixam a tabela de entregas só para consulta.
 
 ---
 
@@ -208,12 +208,12 @@ Assim ninguém do grupo precisa apagar o banco. Se a restrição não existir, o
 - `GestaoTccTest`: 8 testes de domínio, sem banco. Cobrem:
   - tema e data de início;
   - mudança de tema;
-  - cancelar sem motivo;
-  - TCC cancelado bloqueando entregas e envios;
+  - reprovar sem motivo;
+  - TCC reprovado bloqueando entregas e envios;
   - concluir sem banca e com banca;
   - reabrir.
 - `FluxoSprint5Test`: 2 testes de integração pela API com PostgreSQL. Cobrem:
-  - o ciclo cadastrar → editar tema → recusar conclusão → cancelar → bloquear entrega → reabrir;
+  - o ciclo cadastrar → editar tema → recusar conclusão → reprovar → bloquear entrega → reabrir;
   - o ciclo cadastrar → versão final → pendência na lista → banca → concluir;
   - as permissões (outra orientadora não edita).
 
@@ -225,5 +225,5 @@ Ao todo, o projeto tem **45 testes**: 34 de domínio e 11 de integração.
 
 - **Por que um método fábrica em vez do construtor?** Porque o construtor também é usado pelos dados de exemplo, e o método fábrica deixa claro que, a partir da tela, todo TCC passa pelas validações.
 - **Por que a regra "um TCC em andamento por aluno" está no service e não no domínio?** Porque, para saber disso, é preciso consultar os outros TCCs no banco. Um objeto `Tcc` sozinho não conhece os outros.
-- **O que acontece com as entregas quando o TCC é cancelado?** Elas ficam guardadas, com o histórico, mas nada novo é aceito, porque `Entrega` verifica `tcc.garantirEmAndamento()`. Se o TCC for reaberto, tudo volta a funcionar.
+- **O que acontece com as entregas quando o TCC é reprovado?** Elas ficam guardadas, com o histórico, mas nada novo é aceito, porque `Entrega` verifica `tcc.garantirEmAndamento()`. Se o TCC for reaberto, tudo volta a funcionar.
 - **Por que concluir exige a banca?** Para seguir a ordem real do processo: o TCC só termina depois que a versão final é avaliada.

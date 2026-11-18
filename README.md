@@ -18,11 +18,11 @@ Projeto da disciplina de Programação Orientada a Objetos 2 (UVV — Ciência d
 - **US01, edição:**
   - o tema só muda com o TCC em andamento;
   - **concluir** exige que a versão final já tenha sido encaminhada à banca;
-  - **cancelar** e **reabrir** exigem um motivo.
-  - Toda mudança fica no histórico e avisa o aluno. TCC concluído ou cancelado não recebe novas entregas, envios nem revisões.
+  - **reprovar** e **reabrir** exigem um motivo.
+  - Toda mudança fica no histórico e avisa o aluno. TCC concluído ou reprovado não recebe novas entregas, envios nem revisões.
 - **US02:**
   - a lista mostra tema, situação, progresso das entregas, data de início, próxima entrega e entregas atrasadas;
-  - tem filtros *Todos*, *Com pendências*, *Em andamento*, *Concluídos* e *Cancelados*, com a quantidade em cada um;
+  - tem filtros *Todos*, *Com pendências*, *Em andamento*, *Concluídos* e *Reprovados*, com a quantidade em cada um;
   - os alunos que precisam de uma ação do professor (entrega aguardando revisão ou versão final para encaminhar) aparecem primeiro, destacados.
 
 ## Sprint 4 — user stories implementadas
@@ -128,9 +128,9 @@ Para demonstrar a Sprint 5, crie um aluno novo pela tela de login (*Cadastrar*):
 2. Entre como `prof001`. Em *Meus orientandos*, mostre os filtros e o destaque *Precisa da sua ação* (Ana e Feliphe).
 3. Clique em *Cadastrar TCC*, escolha o aluno novo, escreva o tema e confirme.
 4. Abra o TCC dele, clique em *Editar TCC* e mude o tema. A mudança aparece no histórico.
-5. Em *Editar TCC*, tente marcar *Concluído*: o sistema explica que falta a banca. Marque *Cancelado* e informe o motivo. A tela mostra o aviso e esconde *Solicitar entrega*.
-6. Entre como o aluno novo: ele vê o aviso de TCC cancelado e não consegue enviar nada.
-7. Volte como `prof001` e reabra o TCC (filtro *Cancelados* → *Editar TCC* → *Em andamento* com motivo).
+5. Em *Editar TCC*, tente marcar *Concluído*: o sistema explica que falta a banca. Marque *Reprovado* e informe o motivo. A tela mostra o aviso e esconde *Solicitar entrega*.
+6. Entre como o aluno novo: ele vê o aviso de TCC reprovado e não consegue enviar nada.
+7. Volte como `prof001` e reabra o TCC (filtro *Reprovados* → *Editar TCC* → *Em andamento* com motivo).
 
 ### Roteiro de demonstração — Sprint 4
 1. Entre como `prof001` e abra o TCC do **Rafael**. Clique em *Solicitar entrega*, preencha título, descrição e prazo e confirme.

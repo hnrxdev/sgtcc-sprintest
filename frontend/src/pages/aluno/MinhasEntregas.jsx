@@ -77,7 +77,7 @@ export default function MinhasEntregas() {
   if (tcc.carregando && !tcc.dados) return <Layout titulo="Minhas entregas"><Carregando /></Layout>
   if (tcc.erro) return <Layout titulo="Minhas entregas"><ErroCarregamento erro={tcc.erro} aoTentarDeNovo={tcc.recarregar} /></Layout>
 
-  const tccEncerrado = tcc.dados.situacao !== 'EM_ANDAMENTO' // Sprint 5: TCC concluído ou cancelado
+  const tccEncerrado = tcc.dados.situacao !== 'EM_ANDAMENTO' // Sprint 5: TCC concluído ou reprovado
   const podeEnviar = !tccEncerrado && selecionada && ['PENDENTE', 'CORRECAO_SOLICITADA'].includes(selecionada.situacao)
   const ultimaCorrecao = selecionada?.situacao === 'CORRECAO_SOLICITADA' ? selecionada.envios[selecionada.envios.length - 1]?.revisao : null
 

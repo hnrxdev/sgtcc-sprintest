@@ -71,7 +71,7 @@ public class GestaoTccService {
         return TccDetalheDTO.de(tcc, hoje(), false);
     }
 
-    /** US01 — o orientador edita o tema e/ou a situação (concluir, cancelar ou reabrir). */
+    /** US01 — o orientador edita o tema e/ou a situação (concluir, reprovar ou reabrir). */
     @Transactional
     public TccDetalheDTO editar(Long tccId, Long usuarioId, EdicaoTccRequest request) {
         orientadorLogado(usuarioId);

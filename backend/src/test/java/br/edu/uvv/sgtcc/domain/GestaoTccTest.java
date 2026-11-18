@@ -72,7 +72,7 @@ class GestaoTccTest {
     // ---------------------------------------------------------------- situação
 
     @Test
-    void cancelarExigeMotivoEBloqueiaNovasEntregas() {
+    void reprovarExigeMotivoEBloqueiaNovasEntregas() {
         assertThrows(RegraNegocioException.class, () -> tcc.alterarSituacao(SituacaoTcc.REPROVADO, " ", AGORA));
 
         tcc.alterarSituacao(SituacaoTcc.REPROVADO, "Aluno trancou o curso", AGORA);

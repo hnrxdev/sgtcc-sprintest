@@ -4,7 +4,7 @@ import StatusBadge from './StatusBadge.jsx'
 
 /** Botão da coluna "Ação", conforme a situação da entrega (protótipo: Enviar / Reenviar / Aguardar / Feedback). */
 function Acao({ entrega, aoEnviar, aoVerDetalhes, somenteLeitura }) {
-  // TCC concluído ou cancelado (Sprint 5): só dá para consultar o feedback
+  // TCC concluído ou reprovado (Sprint 5): só dá para consultar o feedback
   if (somenteLeitura && entrega.situacao !== 'CONCLUIDA') {
     return <span className="texto-suave texto-pequeno">—</span>
   }

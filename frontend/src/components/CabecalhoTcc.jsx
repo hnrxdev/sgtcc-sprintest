@@ -1,7 +1,7 @@
 import { Ban, CheckCircle2 } from 'lucide-react'
 import StatusBadge from './StatusBadge.jsx'
 
-/** Sprint 5 — aviso mostrado ao aluno quando o orientador concluiu ou cancelou o TCC. */
+/** Sprint 5 — aviso mostrado ao aluno quando o orientador concluiu ou reprovou o TCC. */
 export function AvisoTccEncerrado({ situacao }) {
   if (situacao === 'EM_ANDAMENTO') return null
   const concluido = situacao === 'CONCLUIDO'
@@ -11,7 +11,7 @@ export function AvisoTccEncerrado({ situacao }) {
       <span>
         {concluido
           ? 'Seu TCC foi concluído. Parabéns! Não há mais entregas a enviar.'
-          : 'Seu TCC foi cancelado pelo orientador, por isso os envios estão bloqueados. O motivo está em Revisões e histórico.'}
+          : 'Seu TCC foi reprovado pelo orientador, por isso os envios estão bloqueados. O motivo está em Revisões e histórico.'}
       </span>
     </div>
   )
