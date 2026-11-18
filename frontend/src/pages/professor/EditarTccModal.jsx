@@ -6,7 +6,7 @@ import { api } from '../../api.js'
 const SITUACOES = [
   { valor: 'EM_ANDAMENTO', titulo: 'Em andamento', icone: PlayCircle, tom: 'info' },
   { valor: 'CONCLUIDO', titulo: 'Concluído', icone: CheckCircle2, tom: 'sucesso' },
-  { valor: 'CANCELADO', titulo: 'Cancelado', icone: Ban, tom: 'perigo' },
+  { valor: 'REPROVADO', titulo: 'Reprovado', icone: Ban, tom: 'perigo' },
 ]
 
 /** Sprint 5 — US01: o professor edita o tema e a situação do TCC. */
@@ -19,7 +19,7 @@ export default function EditarTccModal({ tcc, aoFechar, aoSalvar }) {
 
   const mudouSituacao = situacao !== tcc.situacao
   const reabrindo = mudouSituacao && situacao === 'EM_ANDAMENTO'
-  const exigeMotivo = mudouSituacao && (situacao === 'CANCELADO' || reabrindo)
+  const exigeMotivo = mudouSituacao && (situacao === 'REPROVADO' || reabrindo)
   const temaBloqueado = tcc.situacao !== 'EM_ANDAMENTO' && !reabrindo
   const concluirSemBanca = situacao === 'CONCLUIDO' && mudouSituacao && tcc.versaoFinal.situacao !== 'ENCAMINHADA_BANCA'
   const mudouAlgo = mudouSituacao || tema.trim() !== tcc.tema
@@ -87,7 +87,7 @@ export default function EditarTccModal({ tcc, aoFechar, aoSalvar }) {
       {mudouSituacao && !concluirSemBanca && (
         <label className="campo">
           <span className="campo__rotulo">
-            {situacao === 'CANCELADO' ? 'Motivo do cancelamento' : reabrindo ? 'Motivo da reabertura' : 'Observação (opcional)'}
+            {situacao === 'REPROVADO' ? 'Motivo da reprovação' : reabrindo ? 'Motivo da reabertura' : 'Observação (opcional)'}
           </span>
           <textarea
             className="entrada"
@@ -100,8 +100,8 @@ export default function EditarTccModal({ tcc, aoFechar, aoSalvar }) {
         </label>
       )}
 
-      {situacao === 'CANCELADO' && mudouSituacao && (
-        <p className="texto-pequeno texto-suave">Com o TCC cancelado, o aluno não envia mais entregas e você não solicita novas. Dá para reabrir depois.</p>
+      {situacao === 'REPROVADO' && mudouSituacao && (
+        <p className="texto-pequeno texto-suave">Com o TCC reprovado, o aluno não envia mais entregas e você não solicita novas. Dá para reabrir depois.</p>
       )}
 
       {erro && <div className="aviso aviso--perigo">{erro}</div>}

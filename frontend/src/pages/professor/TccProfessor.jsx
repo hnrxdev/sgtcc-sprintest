@@ -165,7 +165,7 @@ export default function TccProfessor() {
             <div className={`aviso ${t.situacao === 'CONCLUIDO' ? 'aviso--sucesso' : 'aviso--perigo'} mt-16`}>
               {t.situacao === 'CONCLUIDO' ? <CheckCircle2 size={18} /> : <Ban size={18} />}
               <span>
-                Este TCC está <strong>{t.situacao === 'CONCLUIDO' ? 'concluído' : 'cancelado'}</strong>: não recebe novas entregas nem revisões.
+                Este TCC está <strong>{t.situacao === 'CONCLUIDO' ? 'concluído' : 'reprovado'}</strong>: não recebe novas entregas nem revisões.
                 O motivo está no histórico. Use “Editar TCC” para reabrir, se precisar.
               </span>
             </div>

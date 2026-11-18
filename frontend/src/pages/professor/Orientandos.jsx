@@ -15,7 +15,7 @@ const FILTROS = [
   { id: 'pendencias', rotulo: 'Com pendências', aceita: (t) => t.comPendencias },
   { id: 'EM_ANDAMENTO', rotulo: 'Em andamento', aceita: (t) => t.situacao === 'EM_ANDAMENTO' },
   { id: 'CONCLUIDO', rotulo: 'Concluídos', aceita: (t) => t.situacao === 'CONCLUIDO' },
-  { id: 'CANCELADO', rotulo: 'Cancelados', aceita: (t) => t.situacao === 'CANCELADO' },
+  { id: 'REPROVADO', rotulo: 'Reprovados', aceita: (t) => t.situacao === 'REPROVADO' },
 ]
 
 /** Pendências primeiro, depois os em andamento, depois o resto; em cada grupo, por nome. */
