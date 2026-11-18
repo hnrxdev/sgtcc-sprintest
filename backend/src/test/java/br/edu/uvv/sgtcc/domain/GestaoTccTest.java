@@ -73,21 +73,21 @@ class GestaoTccTest {
 
     @Test
     void cancelarExigeMotivoEBloqueiaNovasEntregas() {
-        assertThrows(RegraNegocioException.class, () -> tcc.alterarSituacao(SituacaoTcc.CANCELADO, " ", AGORA));
+        assertThrows(RegraNegocioException.class, () -> tcc.alterarSituacao(SituacaoTcc.REPROVADO, " ", AGORA));
 
-        tcc.alterarSituacao(SituacaoTcc.CANCELADO, "Aluno trancou o curso", AGORA);
+        tcc.alterarSituacao(SituacaoTcc.REPROVADO, "Aluno trancou o curso", AGORA);
 
-        assertEquals(SituacaoTcc.CANCELADO, tcc.getSituacao());
-        assertEquals(TipoEvento.TCC_CANCELADO, ultimoEvento());
+        assertEquals(SituacaoTcc.REPROVADO, tcc.getSituacao());
+        assertEquals(TipoEvento.TCC_REPROVADO, ultimoEvento());
         assertThrows(RegraNegocioException.class,
                 () -> tcc.solicitarEntrega("Entrega 01", null, HOJE.plusDays(5), AGORA));
         assertThrows(RegraNegocioException.class, () -> tcc.alterarTema("Outro", AGORA));
     }
 
     @Test
-    void tccCanceladoNaoAceitaEnvioDoAluno() {
+    void tccReprovadoNaoAceitaEnvioDoAluno() {
         Entrega entrega = tcc.solicitarEntrega("Entrega 01", null, HOJE.plusDays(5), AGORA);
-        tcc.alterarSituacao(SituacaoTcc.CANCELADO, "Trancamento", AGORA);
+        tcc.alterarSituacao(SituacaoTcc.REPROVADO, "Trancamento", AGORA);
 
         assertThrows(RegraNegocioException.class, () -> entrega.enviarParaRevisao(
                 new ArquivoArmazenado("a.pdf", "a.pdf", "application/pdf", 1), null, AGORA));
@@ -110,10 +110,10 @@ class GestaoTccTest {
 
     @Test
     void reabrirExigeMotivo() {
-        tcc.alterarSituacao(SituacaoTcc.CANCELADO, "Engano", AGORA);
+        tcc.alterarSituacao(SituacaoTcc.REPROVADO, "Engano", AGORA);
         assertThrows(RegraNegocioException.class, () -> tcc.alterarSituacao(SituacaoTcc.EM_ANDAMENTO, null, AGORA));
 
-        tcc.alterarSituacao(SituacaoTcc.EM_ANDAMENTO, "Cancelado por engano", AGORA);
+        tcc.alterarSituacao(SituacaoTcc.EM_ANDAMENTO, "Reprovado por engano", AGORA);
         assertEquals(SituacaoTcc.EM_ANDAMENTO, tcc.getSituacao());
         assertEquals(TipoEvento.TCC_REABERTO, ultimoEvento());
     }

@@ -42,7 +42,7 @@ public class GestaoTccController {
         return gestaoTccService.cadastrar(usuarioId, request);
     }
 
-    /** Edita o tema e/ou a situação (EM_ANDAMENTO, CONCLUIDO, CANCELADO). */
+    /** Edita o tema e/ou a situação (EM_ANDAMENTO, CONCLUIDO, REPROVADO). */
     @PutMapping("/api/tccs/{tccId}")
     public TccDetalheDTO editar(@PathVariable Long tccId,
                                 @RequestHeader(Cabecalhos.USUARIO) Long usuarioId,

@@ -115,7 +115,7 @@ public class GestaoTccService {
         if (tcc.getSituacao() != anterior) {
             String mensagem = switch (tcc.getSituacao()) {
                 case CONCLUIDO -> professor + " marcou o seu TCC como concluído. Parabéns!";
-                case CANCELADO -> professor + " cancelou o seu TCC. Veja o motivo no histórico.";
+                case REPROVADO -> professor + " reprovou o seu TCC. Veja o motivo no histórico.";
                 case EM_ANDAMENTO -> professor + " reabriu o seu TCC.";
             };
             notificacaoService.notificar(tcc.getAluno(), mensagem, tcc.getId());

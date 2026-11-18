@@ -118,8 +118,8 @@ public class Tcc {
      * Sprint 5 — US01: o orientador muda a situação do TCC.
      * <ul>
      *   <li>EM_ANDAMENTO → CONCLUIDO: só depois que a versão final foi encaminhada à banca;</li>
-     *   <li>EM_ANDAMENTO → CANCELADO: exige o motivo;</li>
-     *   <li>CONCLUIDO/CANCELADO → EM_ANDAMENTO (reabrir): exige o motivo.</li>
+     *   <li>EM_ANDAMENTO → REPROVADO: exige o motivo;</li>
+     *   <li>CONCLUIDO/REPROVADO → EM_ANDAMENTO (reabrir): exige o motivo.</li>
      * </ul>
      */
     public void alterarSituacao(SituacaoTcc nova, String motivo, LocalDateTime momento) {
@@ -140,10 +140,10 @@ public class Tcc {
                 registrarEvento(TipoEvento.TCC_CONCLUIDO,
                         "TCC concluído" + (motivoLimpo != null ? ": " + motivoLimpo : ""), orientador, momento);
             }
-            case CANCELADO -> {
+            case REPROVADO -> {
                 garantirEmAndamento();
-                exigirMotivo(motivoLimpo, "cancelar");
-                registrarEvento(TipoEvento.TCC_CANCELADO, "TCC cancelado: " + motivoLimpo, orientador, momento);
+                exigirMotivo(motivoLimpo, "reprovar");
+                registrarEvento(TipoEvento.TCC_REPROVADO, "TCC reprovado: " + motivoLimpo, orientador, momento);
             }
             case EM_ANDAMENTO -> {
                 exigirMotivo(motivoLimpo, "reabrir");
@@ -224,7 +224,7 @@ public class Tcc {
         historico.add(new RegistroHistorico(this, tipo, descricao, autor.getNome(), momento));
     }
 
-    /** Pacote: Entrega usa para bloquear envios e revisões de TCC concluído ou cancelado. */
+    /** Pacote: Entrega usa para bloquear envios e revisões de TCC concluído ou reprovado. */
     void garantirEmAndamento() {
         if (situacao != SituacaoTcc.EM_ANDAMENTO) {
             throw new RegraNegocioException("Este TCC não está em andamento.");

@@ -12,6 +12,6 @@ public enum TipoEvento {
     // Sprint 5 — US01 Gerenciar TCC
     TEMA_ALTERADO,
     TCC_CONCLUIDO,
-    TCC_CANCELADO,
+    TCC_REPROVADO,
     TCC_REABERTO
 }
