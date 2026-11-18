@@ -690,6 +690,56 @@ select.entrada { appearance: auto; }
 
 @media (max-width: 520px) { .opcoes-resultado { grid-template-columns: 1fr; } }
 
+/* ---------------------------------------------------------------- gestão do TCC (Sprint 5) */
+
+.chip__contagem {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.chip--ativo .chip__contagem { background: rgba(255, 255, 255, 0.2); }
+
+.orientando { position: relative; }
+.orientando--pendente { border-color: #f0c47a; box-shadow: 0 0 0 1px #f0c47a, var(--shadow); }
+.orientando--encerrado { opacity: 0.72; }
+.orientando--encerrado:hover { opacity: 1; }
+
+.orientando__alerta {
+  position: absolute;
+  top: -11px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f0b44c;
+  color: #4a2c00;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.etiqueta--perigo { color: #b42318; background: #fdf0ee; border-color: #f4c7c1; }
+
+.opcoes-resultado--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.opcoes-resultado--3 .opcao { flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.opcao--info.opcao--marcada { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.opcao--perigo.opcao--marcada { border-color: var(--danger); background: #fdf0ee; color: var(--danger); }
+
+.timeline__icone--perigo-forte { background: #fde7e5; color: #b42318; }
+
+@media (max-width: 520px) { .opcoes-resultado--3 { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .orientandos-acoes { flex-wrap: wrap !important; width: 100%; }
+}
+
 /* ---------------------------------------------------------------- vazio / carregando */
 
 .vazio { text-align: center; padding: 40px 20px; color: var(--muted); }

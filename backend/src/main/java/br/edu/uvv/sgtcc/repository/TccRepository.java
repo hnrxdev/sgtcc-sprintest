@@ -1,5 +1,6 @@
 package br.edu.uvv.sgtcc.repository;
 
+import br.edu.uvv.sgtcc.domain.SituacaoTcc;
 import br.edu.uvv.sgtcc.domain.Tcc;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,8 +11,11 @@ import java.util.Optional;
 
 public interface TccRepository extends JpaRepository<Tcc, Long> {
 
-    /** TCC mais recente do aluno (um aluno pode ter tido um TCC cancelado antes). */
+    /** TCC mais recente do aluno (um aluno pode ter tido um TCC reprovado antes). */
     Optional<Tcc> findFirstByAlunoIdOrderByIdDesc(Long alunoId);
+
+    /** Sprint 5 — regra "um aluno só pode ter um TCC em andamento". */
+    boolean existsByAlunoIdAndSituacao(Long alunoId, SituacaoTcc situacao);
 
     @Query("select t from Tcc t join fetch t.aluno al where t.orientador.id = :orientadorId order by al.nome")
     List<Tcc> listarPorOrientador(@Param("orientadorId") Long orientadorId);

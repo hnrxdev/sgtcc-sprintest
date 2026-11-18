@@ -3,7 +3,11 @@ import { data, relativo } from '../format.js'
 import StatusBadge from './StatusBadge.jsx'
 
 /** Botão da coluna "Ação", conforme a situação da entrega (protótipo: Enviar / Reenviar / Aguardar / Feedback). */
-function Acao({ entrega, aoEnviar, aoVerDetalhes }) {
+function Acao({ entrega, aoEnviar, aoVerDetalhes, somenteLeitura }) {
+  // TCC concluído ou reprovado (Sprint 5): só dá para consultar o feedback
+  if (somenteLeitura && entrega.situacao !== 'CONCLUIDA') {
+    return <span className="texto-suave texto-pequeno">—</span>
+  }
   switch (entrega.situacao) {
     case 'PENDENTE':
       return (
@@ -32,7 +36,7 @@ function Acao({ entrega, aoEnviar, aoVerDetalhes }) {
   }
 }
 
-export default function TabelaEntregas({ entregas, selecionadaId, aoEnviar, aoVerDetalhes, compacta = false }) {
+export default function TabelaEntregas({ entregas, selecionadaId, aoEnviar, aoVerDetalhes, compacta = false, somenteLeitura = false }) {
   // descrição e correções aparecem no painel "Nova entrega" e no detalhe da entrega
   return (
     <div className="tabela-rolagem">
@@ -75,7 +79,7 @@ export default function TabelaEntregas({ entregas, selecionadaId, aoEnviar, aoVe
                 <StatusBadge status={entrega.situacao} />
               </td>
               <td>
-                <Acao entrega={entrega} aoEnviar={aoEnviar} aoVerDetalhes={aoVerDetalhes} />
+                <Acao entrega={entrega} aoEnviar={aoEnviar} aoVerDetalhes={aoVerDetalhes} somenteLeitura={somenteLeitura} />
               </td>
             </tr>
           ))}

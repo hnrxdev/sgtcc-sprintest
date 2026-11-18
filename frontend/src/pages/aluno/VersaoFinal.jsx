@@ -67,7 +67,8 @@ export default function VersaoFinal() {
   const t = tcc.dados
   const vf = t.versaoFinal
   const pendentes = t.entregas.filter((e) => e.situacao !== 'CONCLUIDA').length
-  const mostrarFormulario = vf.situacao === 'AGUARDANDO_ENVIO' || (vf.situacao === 'ENVIADA_AO_ORIENTADOR' && substituindo)
+  const emAndamento = t.situacao === 'EM_ANDAMENTO' // Sprint 5: TCC concluído/reprovado não recebe envios
+  const mostrarFormulario = emAndamento && (vf.situacao === 'AGUARDANDO_ENVIO' || (vf.situacao === 'ENVIADA_AO_ORIENTADOR' && substituindo))
 
   async function enviar() {
     setConfirmando(false)
@@ -172,7 +173,7 @@ export default function VersaoFinal() {
             {erro && <div className="aviso aviso--perigo mt-16">{erro}</div>}
 
             <div className="acoes acoes--fim mt-24">
-              {vf.situacao === 'ENVIADA_AO_ORIENTADOR' && !substituindo && (
+              {emAndamento && vf.situacao === 'ENVIADA_AO_ORIENTADOR' && !substituindo && (
                 <button className="btn btn--contorno" onClick={() => setSubstituindo(true)}>
                   Substituir arquivo
                 </button>

@@ -57,7 +57,7 @@ export const STATUS = {
   // TCC
   EM_ANDAMENTO: { rotulo: 'Em andamento', tom: 'amarelo' },
   CONCLUIDO: { rotulo: 'Concluído', tom: 'sucesso' },
-  CANCELADO: { rotulo: 'Cancelado', tom: 'neutro' },
+  REPROVADO: { rotulo: 'Reprovado', tom: 'perigo' },
   // Versão final
   AGUARDANDO_ENVIO: { rotulo: 'Aguardando envio', tom: 'amarelo' },
   ENVIADA_AO_ORIENTADOR: { rotulo: 'Com o orientador', tom: 'info' },
