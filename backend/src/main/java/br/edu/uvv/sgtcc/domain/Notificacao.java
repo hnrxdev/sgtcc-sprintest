@@ -2,6 +2,8 @@ package br.edu.uvv.sgtcc.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -34,6 +36,9 @@ public class Notificacao {
     /** TCC relacionado, para o front-end poder abrir a tela certa ao clicar. */
     private Long tccId;
 
+    @Enumerated(EnumType.STRING)
+    private TipoEvento tipoEvento;
+
     @Column(nullable = false)
     private LocalDateTime dataHora;
 
@@ -44,10 +49,15 @@ public class Notificacao {
     }
 
     public Notificacao(Usuario destinatario, String mensagem, Long tccId, LocalDateTime dataHora) {
+        this(destinatario, mensagem, tccId, dataHora, null);
+    }
+
+    public Notificacao(Usuario destinatario, String mensagem, Long tccId, LocalDateTime dataHora, TipoEvento tipoEvento) {
         this.destinatario = destinatario;
         this.mensagem = mensagem;
         this.tccId = tccId;
         this.dataHora = dataHora;
+        this.tipoEvento = tipoEvento;
     }
 
     public void marcarComoLida() {
@@ -68,6 +78,10 @@ public class Notificacao {
 
     public Long getTccId() {
         return tccId;
+    }
+
+    public TipoEvento getTipoEvento() {
+        return tipoEvento;
     }
 
     public LocalDateTime getDataHora() {

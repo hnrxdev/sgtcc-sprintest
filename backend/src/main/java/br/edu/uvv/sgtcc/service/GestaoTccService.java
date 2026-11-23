@@ -5,6 +5,7 @@ import br.edu.uvv.sgtcc.domain.Perfil;
 import br.edu.uvv.sgtcc.domain.ProfessorOrientador;
 import br.edu.uvv.sgtcc.domain.SituacaoTcc;
 import br.edu.uvv.sgtcc.domain.Tcc;
+import br.edu.uvv.sgtcc.domain.TipoEvento;
 import br.edu.uvv.sgtcc.domain.Usuario;
 import br.edu.uvv.sgtcc.dto.AlunoResumoDTO;
 import br.edu.uvv.sgtcc.dto.CadastroTccRequest;
@@ -133,10 +134,11 @@ public class GestaoTccService {
 
         tcc.transferirOrientacao(novoOrientador, request.motivo(), LocalDateTime.now(clock));
         notificacaoService.notificar(tcc.getAluno(),
-                novoOrientador.getNome() + " é o novo orientador do seu TCC. Veja o motivo no histórico.", tccId);
+                novoOrientador.getNome() + " é o novo orientador do seu TCC. Veja o motivo no histórico.",
+                tccId, TipoEvento.ORIENTACAO_TRANSFERIDA);
         notificacaoService.notificar(novoOrientador,
                 anterior.getNome() + " transferiu para você a orientação do TCC de " + tcc.getAluno().getNome()
-                        + ". Veja o motivo no histórico.", tccId);
+                        + ". Veja o motivo no histórico.", tccId, TipoEvento.ORIENTACAO_TRANSFERIDA);
     }
 
     private Tcc buscarParaAlteracao(Long tccId) {

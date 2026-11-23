@@ -1,6 +1,7 @@
 package br.edu.uvv.sgtcc.service;
 
 import br.edu.uvv.sgtcc.domain.Notificacao;
+import br.edu.uvv.sgtcc.domain.TipoEvento;
 import br.edu.uvv.sgtcc.domain.Usuario;
 import br.edu.uvv.sgtcc.dto.NotificacaoDTO;
 import br.edu.uvv.sgtcc.dto.NotificacoesDTO;
@@ -26,7 +27,12 @@ public class NotificacaoService {
 
     @Transactional
     public void notificar(Usuario destinatario, String mensagem, Long tccId) {
-        notificacaoRepository.save(new Notificacao(destinatario, mensagem, tccId, LocalDateTime.now(clock)));
+        notificar(destinatario, mensagem, tccId, null);
+    }
+
+    @Transactional
+    public void notificar(Usuario destinatario, String mensagem, Long tccId, TipoEvento tipoEvento) {
+        notificacaoRepository.save(new Notificacao(destinatario, mensagem, tccId, LocalDateTime.now(clock), tipoEvento));
     }
 
     @Transactional(readOnly = true)

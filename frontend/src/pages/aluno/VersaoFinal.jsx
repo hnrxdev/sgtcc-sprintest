@@ -122,7 +122,7 @@ export default function VersaoFinal() {
               <div className="aviso aviso--sucesso">
                 <CheckCircle2 size={18} />
                 <span>
-                  <strong>Versão final encaminhada à banca</strong> em {dataHora(vf.dataEncaminhamento)} pelo orientador {t.orientador.nome}.
+                  <strong>Versão final encaminhada à banca</strong> em {dataHora(vf.dataEncaminhamento)}.
                 </span>
               </div>
             )}

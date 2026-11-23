@@ -190,7 +190,7 @@ export default function TccProfessor() {
 
         <div className="grade grade--lateral">
           <div className="coluna">
-            <section className="card card--sem-padding">
+            <section className="card card--sem-padding" id="entregas-tcc">
               <div className="card__cabecalho" style={{ marginBottom: 6 }}>
                 <div>
                   <h2 className="card__titulo">Entregas</h2>
@@ -237,8 +237,13 @@ export default function TccProfessor() {
             <section className="card">
               <div className="card__cabecalho">
                 <h2 className="card__titulo">Histórico do TCC</h2>
+                {t.entregas.length > 0 && (
+                  <a href="#entregas-tcc" className="btn btn--fantasma btn--pequeno">Ver entregas e revisões</a>
+                )}
               </div>
-              {historico.dados ? <Timeline registros={historico.dados} /> : <Carregando />}
+              {historico.erro ? (
+                <ErroCarregamento erro={historico.erro} aoTentarDeNovo={historico.recarregar} />
+              ) : historico.dados ? <Timeline registros={historico.dados} /> : <Carregando />}
             </section>
           </div>
 
@@ -276,7 +281,7 @@ export default function TccProfessor() {
               <div className="mt-16 formulario">
                 <div className="aviso aviso--sucesso">
                   <CheckCircle2 size={18} />
-                  <span>Encaminhada à banca em <strong>{dataHora(vf.dataEncaminhamento)}</strong>. Uma cópia foi registrada para você.</span>
+                  <span>Encaminhada à banca em <strong>{dataHora(vf.dataEncaminhamento)}</strong>.</span>
                 </div>
                 <div>
                   <h3 className="negrito linha" style={{ marginBottom: 12 }}><GraduationCap size={18} /> Banca avaliadora</h3>
@@ -284,7 +289,7 @@ export default function TccProfessor() {
                 </div>
                 {vf.observacoesOrientador && (
                   <div className="parecer">
-                    <div className="parecer__rotulo">Suas observações</div>
+                    <div className="parecer__rotulo">Observações do encaminhamento</div>
                     <p className="mt-8">{vf.observacoesOrientador}</p>
                   </div>
                 )}
