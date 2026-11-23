@@ -5,6 +5,16 @@ Projeto da disciplina de Programação Orientada a Objetos 2 (UVV — Ciência d
 - **Back-end:** Java 17 + Spring Boot 3.5 (Web, Data JPA, Validation), banco **PostgreSQL** no localhost
 - **Front-end:** React 18 + Vite + React Router, baseado no protótipo do Figma (Sprint 2)
 
+## Sprint 6 — primeira parte
+
+| User story | Onde está no front-end | API | Regra de domínio |
+|---|---|---|---|
+| **Professor transfere a orientação de um aluno e registra o motivo da troca** (US12) | Professor → *Meus orientandos* → TCC do aluno → *Transferir orientação* | `GET /api/tccs/{id}/orientadores-disponiveis` e `POST /api/tccs/{id}/transferencia-orientacao` (JSON: `novoOrientadorId`, `motivo`) | `Tcc.transferirOrientacao()` |
+
+O orientador atual escolhe outro professor com perfil de orientador e informa o motivo (até 1000 caracteres). A troca vale imediatamente. O aluno e o novo orientador recebem uma notificação, e o histórico do TCC registra quem transferiu, quem assumiu, o motivo e a data.
+
+[Explicação do código da Sprint 6](explica%C3%A7%C3%A3o%20sp6.md)
+
 ## Sprint 5 — user stories implementadas
 
 | User story | Onde está no front-end | API | Regra de domínio |
@@ -118,10 +128,17 @@ Abra http://localhost:5173. O Vite repassa as chamadas `/api` para o back-end.
 | Aluno | `202310003` | Lucas: versão final já encaminhada à banca |
 | Aluno | `202310004` | Rafael: TCC no início → **bom para demonstrar a Sprint 4** (solicitar, revisar, corrigir e concluir) |
 
-Para demonstrar a Sprint 5, crie um aluno novo pela tela de login (*Cadastrar*): ele ainda não tem TCC.
 | Orientador | `prof001` | Jorge: orientador dos alunos acima → **demonstra a user story 3** (encaminhar a versão final da Ana) |
 | Orientador | `prof002` | Marina: outra orientadora (serve para testar as permissões) |
 | Avaliador | `aval001`, `aval002`, `aval003` | Ricardo, Julia e Claudia (banca) |
+
+Para demonstrar a Sprint 5, crie um aluno novo pela tela de login (*Cadastrar*): ele ainda não tem TCC.
+
+### Roteiro de demonstração — Sprint 6
+1. Entre como `prof001` e abra o TCC de Rafael em *Meus orientandos*.
+2. Clique em *Transferir orientação*, selecione Marina (`prof002`), informe o motivo e confirme. Rafael sai da lista de Jorge.
+3. Entre como `prof002`, abra o TCC de Rafael e confira o motivo e os registros anteriores em *Histórico do TCC* → *Dados do TCC* ou *Todos os registros*.
+4. Entre como Rafael (`202310004`) e confira a notificação e o registro da troca no histórico.
 
 ### Roteiro de demonstração — Sprint 5
 1. Na tela de login, clique em *Cadastrar* e crie um aluno novo.
@@ -177,4 +194,3 @@ frontend/src/
 ## Simplificações atuais
 - **Autenticação:** o login confere a senha (com hash BCrypt), e depois o front-end envia o id do usuário no cabeçalho `X-Usuario-Id`. Os serviços verificam o perfil e se o usuário é dono do recurso. Isso **não é seguro para produção**. O próximo passo é trocar o cabeçalho por JWT com Spring Security, sem mexer nos serviços.
 - **Banco:** o esquema é criado e atualizado pelo Hibernate (`ddl-auto=update`). Numa versão final, o ideal seria versionar o esquema com Flyway.
-- **Próxima sprint:** troca de orientador com acesso ao histórico (US12/US13). O histórico já fica no TCC e não se perde na troca.

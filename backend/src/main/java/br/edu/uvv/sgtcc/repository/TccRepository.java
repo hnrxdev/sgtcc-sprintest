@@ -2,7 +2,9 @@ package br.edu.uvv.sgtcc.repository;
 
 import br.edu.uvv.sgtcc.domain.SituacaoTcc;
 import br.edu.uvv.sgtcc.domain.Tcc;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -10,6 +12,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TccRepository extends JpaRepository<Tcc, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Tcc t where t.id = :tccId")
+    Optional<Tcc> buscarParaAlteracao(@Param("tccId") Long tccId);
 
     /** TCC mais recente do aluno (um aluno pode ter tido um TCC reprovado antes). */
     Optional<Tcc> findFirstByAlunoIdOrderByIdDesc(Long alunoId);

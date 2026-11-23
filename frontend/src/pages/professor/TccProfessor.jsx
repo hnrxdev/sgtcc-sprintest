@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, CheckCircle2, ClipboardCheck, ClipboardPlus, GraduationCap, Hourglass, Pencil, Send } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRightLeft, Ban, CheckCircle2, ClipboardCheck, ClipboardPlus, GraduationCap, Hourglass, Pencil, Send } from 'lucide-react'
 import Layout from '../../components/Layout.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import Arquivo from '../../components/Arquivo.jsx'
@@ -16,6 +16,7 @@ import { Etapas, MembrosBanca } from '../aluno/VersaoFinal.jsx'
 import SolicitarEntregaModal from './SolicitarEntregaModal.jsx'
 import RevisarEntregaModal from './RevisarEntregaModal.jsx'
 import EditarTccModal from './EditarTccModal.jsx'
+import TransferirOrientacaoModal from './TransferirOrientacaoModal.jsx'
 
 /** US14 — Professor encaminha a versão final do aluno para a banca de avaliadores. */
 function EncaminharBanca({ tcc, aoEncaminhar }) {
@@ -106,12 +107,14 @@ function EncaminharBanca({ tcc, aoEncaminhar }) {
 
 export default function TccProfessor() {
   const { tccId } = useParams()
+  const navegar = useNavigate()
   const toast = useToast()
   const tcc = useCarregar(`/tccs/${tccId}`)
   const historico = useCarregar(`/tccs/${tccId}/historico`)
   const [solicitando, setSolicitando] = useState(false)
   const [revisando, setRevisando] = useState(null)
   const [editando, setEditando] = useState(false)
+  const [transferindo, setTransferindo] = useState(false)
 
   if (tcc.carregando && !tcc.dados) return <Layout titulo="Acompanhamento do TCC"><Carregando /></Layout>
   if (tcc.erro) return <Layout titulo="Acompanhamento do TCC"><ErroCarregamento erro={tcc.erro} aoTentarDeNovo={tcc.recarregar} /></Layout>
@@ -133,6 +136,11 @@ export default function TccProfessor() {
     tcc.setDados(atualizado)
     historico.recarregar()
     toast('TCC atualizado. O aluno foi notificado.')
+  }
+
+  function aoTransferir(destino) {
+    toast(`Orientação transferida para ${destino.nome}.`)
+    navegar('/professor', { replace: true })
   }
 
   function aoRevisar(atualizada, resultado) {
@@ -175,6 +183,9 @@ export default function TccProfessor() {
             <div className="ficha__linha"><span className="ficha__rotulo">Tema:</span><span className="ficha__tema">{t.tema}</span></div>
             <div className="ficha__linha"><span className="ficha__rotulo">Início:</span><span className="ficha__valor">{data(t.dataInicio)}</span></div>
           </div>
+          <button className="btn btn--contorno btn--pequeno mt-16" onClick={() => setTransferindo(true)}>
+            <ArrowRightLeft size={15} /> Transferir orientação
+          </button>
         </section>
 
         <div className="grade grade--lateral">
@@ -284,6 +295,7 @@ export default function TccProfessor() {
       </div>
       {solicitando && <SolicitarEntregaModal tcc={t} aoFechar={() => setSolicitando(false)} aoSolicitar={aoSolicitar} />}
       {editando && <EditarTccModal tcc={t} aoFechar={() => setEditando(false)} aoSalvar={aoEditar} />}
+      {transferindo && <TransferirOrientacaoModal tcc={t} aoFechar={() => setTransferindo(false)} aoTransferir={aoTransferir} />}
       {revisando && <RevisarEntregaModal entrega={revisando} aoFechar={() => setRevisando(null)} aoRevisar={aoRevisar} />}
     </Layout>
   )
