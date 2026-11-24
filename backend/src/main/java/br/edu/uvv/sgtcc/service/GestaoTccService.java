@@ -5,16 +5,20 @@ import br.edu.uvv.sgtcc.domain.Perfil;
 import br.edu.uvv.sgtcc.domain.ProfessorOrientador;
 import br.edu.uvv.sgtcc.domain.SituacaoTcc;
 import br.edu.uvv.sgtcc.domain.Tcc;
+import br.edu.uvv.sgtcc.domain.TipoEvento;
 import br.edu.uvv.sgtcc.domain.Usuario;
 import br.edu.uvv.sgtcc.dto.AlunoResumoDTO;
 import br.edu.uvv.sgtcc.dto.CadastroTccRequest;
 import br.edu.uvv.sgtcc.dto.EdicaoTccRequest;
+import br.edu.uvv.sgtcc.dto.OrientadorResumoDTO;
 import br.edu.uvv.sgtcc.dto.TccDetalheDTO;
+import br.edu.uvv.sgtcc.dto.TransferenciaOrientacaoRequest;
 import br.edu.uvv.sgtcc.exception.AcessoNegadoException;
 import br.edu.uvv.sgtcc.exception.RecursoNaoEncontradoException;
 import br.edu.uvv.sgtcc.exception.RegraNegocioException;
 import br.edu.uvv.sgtcc.repository.AlunoRepository;
 import br.edu.uvv.sgtcc.repository.TccRepository;
+import br.edu.uvv.sgtcc.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,22 +27,22 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Sprint 5 — US01 Gerenciar TCC: o orientador cadastra e edita os TCCs dos seus alunos. */
+/** Gestão de TCC: cadastro, edição e transferência de orientação. */
 @Service
 public class GestaoTccService {
 
     private final TccRepository tccRepository;
     private final AlunoRepository alunoRepository;
-    private final TccService tccService;
+    private final UsuarioRepository usuarioRepository;
     private final UsuarioService usuarioService;
     private final NotificacaoService notificacaoService;
     private final Clock clock;
 
-    public GestaoTccService(TccRepository tccRepository, AlunoRepository alunoRepository, TccService tccService,
+    public GestaoTccService(TccRepository tccRepository, AlunoRepository alunoRepository, UsuarioRepository usuarioRepository,
                             UsuarioService usuarioService, NotificacaoService notificacaoService, Clock clock) {
         this.tccRepository = tccRepository;
         this.alunoRepository = alunoRepository;
-        this.tccService = tccService;
+        this.usuarioRepository = usuarioRepository;
         this.usuarioService = usuarioService;
         this.notificacaoService = notificacaoService;
         this.clock = clock;
@@ -75,7 +79,7 @@ public class GestaoTccService {
     @Transactional
     public TccDetalheDTO editar(Long tccId, Long usuarioId, EdicaoTccRequest request) {
         orientadorLogado(usuarioId);
-        Tcc tcc = tccService.buscar(tccId);
+        Tcc tcc = buscarParaAlteracao(tccId);
         if (!tcc.orientadoPor(usuarioId)) {
             throw new AcessoNegadoException("Somente o orientador atual pode editar este TCC.");
         }
@@ -104,6 +108,48 @@ public class GestaoTccService {
 
         avisarAluno(tcc, anterior, temaMudou);
         return TccDetalheDTO.de(tcc, hoje(), false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrientadorResumoDTO> listarDestinos(Long tccId, Long usuarioId) {
+        orientadorLogado(usuarioId);
+        Tcc tcc = tccRepository.findById(tccId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("TCC não encontrado."));
+        exigirPermissaoDeTransferencia(tcc, usuarioId);
+        return usuarioRepository.listarOutrosOrientadores(usuarioId).stream()
+                .map(p -> new OrientadorResumoDTO(p.getId(), p.getNome(), p.getMatricula()))
+                .toList();
+    }
+
+    @Transactional
+    public void transferirOrientacao(Long tccId, Long usuarioId, TransferenciaOrientacaoRequest request) {
+        ProfessorOrientador anterior = orientadorLogado(usuarioId);
+        Tcc tcc = buscarParaAlteracao(tccId);
+        exigirPermissaoDeTransferencia(tcc, usuarioId);
+        Usuario destino = usuarioRepository.findById(request.novoOrientadorId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Professor orientador não encontrado."));
+        if (!(destino instanceof ProfessorOrientador novoOrientador)) {
+            throw new RegraNegocioException("Escolha um professor com perfil de orientador.");
+        }
+
+        tcc.transferirOrientacao(novoOrientador, request.motivo(), LocalDateTime.now(clock));
+        notificacaoService.notificar(tcc.getAluno(),
+                novoOrientador.getNome() + " é o novo orientador do seu TCC. Veja o motivo no histórico.",
+                tccId, TipoEvento.ORIENTACAO_TRANSFERIDA);
+        notificacaoService.notificar(novoOrientador,
+                anterior.getNome() + " transferiu para você a orientação do TCC de " + tcc.getAluno().getNome()
+                        + ". Veja o motivo no histórico.", tccId, TipoEvento.ORIENTACAO_TRANSFERIDA);
+    }
+
+    private Tcc buscarParaAlteracao(Long tccId) {
+        return tccRepository.buscarParaAlteracao(tccId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("TCC não encontrado."));
+    }
+
+    private static void exigirPermissaoDeTransferencia(Tcc tcc, Long usuarioId) {
+        if (!tcc.orientadoPor(usuarioId)) {
+            throw new AcessoNegadoException("Somente o orientador atual pode transferir este TCC.");
+        }
     }
 
     private void avisarAluno(Tcc tcc, SituacaoTcc anterior, boolean temaMudou) {

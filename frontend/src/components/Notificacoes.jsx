@@ -47,7 +47,12 @@ export default function Notificacoes() {
     carregar()
     if (usuario.perfil === 'ORIENTADOR' && notificacao.tccId) navigate(`/professor/tcc/${notificacao.tccId}`)
     else if (usuario.perfil === 'AVALIADOR') navigate('/avaliador')
-    else if (usuario.perfil === 'ALUNO') navigate(/banca|versão final/i.test(notificacao.mensagem) ? '/aluno/versao-final' : '/aluno/entregas')
+    else if (usuario.perfil === 'ALUNO') {
+      const transferencia = notificacao.tipoEvento === 'ORIENTACAO_TRANSFERIDA'
+        || notificacao.mensagem.includes('é o novo orientador do seu TCC.')
+      if (transferencia && notificacao.tccId) navigate(`/aluno/historico?tccId=${notificacao.tccId}`)
+      else navigate(/banca|versão final/i.test(notificacao.mensagem) ? '/aluno/versao-final' : '/aluno/entregas')
+    }
   }
 
   async function marcarTodas() {

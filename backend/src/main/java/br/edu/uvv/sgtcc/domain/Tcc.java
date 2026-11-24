@@ -80,7 +80,7 @@ public class Tcc {
         this.aluno = aluno;
         this.orientador = orientador;
         registrarEvento(TipoEvento.TCC_CADASTRADO,
-                "TCC cadastrado com o tema \"" + tema + "\"", orientador, dataInicio.atTime(9, 0));
+                "TCC cadastrado com o tema \"" + tema + "\"", orientador, dataInicio.atStartOfDay());
     }
 
     /**
@@ -101,6 +101,20 @@ public class Tcc {
     }
 
     // ------------------------------------------------------------------ comportamento
+
+    /** Sprint 6 — transfere o TCC e registra o motivo no histórico. */
+    public void transferirOrientacao(ProfessorOrientador novoOrientador, String motivo, LocalDateTime momento) {
+        if (novoOrientador == null || novoOrientador == orientador || orientadoPor(novoOrientador.getId())) {
+            throw new RegraNegocioException("Escolha outro professor orientador.");
+        }
+        if (motivo == null || motivo.isBlank() || motivo.length() > 1000) {
+            throw new RegraNegocioException("Informe o motivo da troca com até 1000 caracteres.");
+        }
+        registrarEvento(TipoEvento.ORIENTACAO_TRANSFERIDA,
+                "Orientação transferida de " + orientador.getNome() + " para " + novoOrientador.getNome()
+                        + ". Motivo: " + motivo.strip(), orientador, momento);
+        orientador = novoOrientador;
+    }
 
     /** Sprint 5 — US01: o orientador corrige ou muda o tema do TCC (só enquanto está em andamento). */
     public void alterarTema(String novoTema, LocalDateTime momento) {

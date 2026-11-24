@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Award, Ban, CheckCircle2, ClipboardList, FileUp, GraduationCap, Pencil, RotateCcw, Send } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Award, Ban, CheckCircle2, ClipboardList, FileUp, GraduationCap, Pencil, RotateCcw, Send } from 'lucide-react'
 import { dataHora } from '../format.js'
 import { Vazio } from './Feedback.jsx'
 
@@ -15,6 +15,7 @@ const VISUAL = {
   TCC_CONCLUIDO: { icone: Award, tom: 'sucesso' },
   TCC_REPROVADO: { icone: Ban, tom: 'perigo-forte' },
   TCC_REABERTO: { icone: RotateCcw, tom: 'envio' },
+  ORIENTACAO_TRANSFERIDA: { icone: ArrowRightLeft, tom: 'neutro' },
 }
 
 const FILTROS = [
@@ -23,7 +24,7 @@ const FILTROS = [
   { id: 'revisoes', rotulo: 'Revisões', tipos: ['REVISAO_APROVADA', 'CORRECAO_SOLICITADA'] },
   { id: 'final', rotulo: 'Versão final e banca', tipos: ['VERSAO_FINAL_ENVIADA', 'VERSAO_FINAL_ENCAMINHADA'] },
   { id: 'solicitacoes', rotulo: 'Solicitações', tipos: ['TCC_CADASTRADO', 'ENTREGA_SOLICITADA'] },
-  { id: 'tcc', rotulo: 'Dados do TCC', tipos: ['TCC_CADASTRADO', 'TEMA_ALTERADO', 'TCC_CONCLUIDO', 'TCC_REPROVADO', 'TCC_REABERTO'] },
+  { id: 'tcc', rotulo: 'Dados do TCC', tipos: ['TCC_CADASTRADO', 'TEMA_ALTERADO', 'TCC_CONCLUIDO', 'TCC_REPROVADO', 'TCC_REABERTO', 'ORIENTACAO_TRANSFERIDA'] },
 ]
 
 /** Linha do tempo do histórico do TCC, com filtros (US10/US11 — base para as próximas sprints). */
