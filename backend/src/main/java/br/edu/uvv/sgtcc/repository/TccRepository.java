@@ -1,5 +1,6 @@
 package br.edu.uvv.sgtcc.repository;
 
+import br.edu.uvv.sgtcc.domain.SituacaoConvite;
 import br.edu.uvv.sgtcc.domain.SituacaoTcc;
 import br.edu.uvv.sgtcc.domain.Tcc;
 import jakarta.persistence.LockModeType;
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,4 +31,11 @@ public interface TccRepository extends JpaRepository<Tcc, Long> {
     @Query("select t from Tcc t join t.versaoFinal v join v.avaliadores a "
             + "where a.id = :avaliadorId order by v.dataEncaminhamento desc")
     List<Tcc> listarPorAvaliador(@Param("avaliadorId") Long avaliadorId);
+
+    /** Sprint 7 — TCCs em que o avaliador tem convite pendente/aceito ou já recebeu a versão final. */
+    @Query("select distinct t from Tcc t left join t.convites c left join t.versaoFinal v left join v.avaliadores a "
+            + "where (c.avaliador.id = :avaliadorId and c.situacao in :situacoes) or a.id = :avaliadorId "
+            + "order by t.id desc")
+    List<Tcc> listarBancasDoAvaliador(@Param("avaliadorId") Long avaliadorId,
+                                      @Param("situacoes") Collection<SituacaoConvite> situacoes);
 }

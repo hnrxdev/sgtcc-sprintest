@@ -12,7 +12,7 @@ const MENUS = {
     { para: '/aluno/versao-final', rotulo: 'Versão final e banca', icone: FileCheck2 },
   ],
   ORIENTADOR: [{ para: '/professor', rotulo: 'Meus orientandos', icone: Users }],
-  AVALIADOR: [{ para: '/avaliador', rotulo: 'Trabalhos recebidos', icone: Inbox }],
+  AVALIADOR: [{ para: '/avaliador', rotulo: 'Bancas', icone: Inbox }],
 }
 
 const PERFIL = { ALUNO: 'Aluno', ORIENTADOR: 'Professor orientador', AVALIADOR: 'Professor avaliador' }

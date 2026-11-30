@@ -76,7 +76,7 @@ public class DadosDeExemplo implements CommandLineRunner {
                 "Dr. Ricardo Martins", "ricardo.martins@uvv.br", "aval001", senha, "UVV"));
         ProfessorAvaliador julia = salvar(new ProfessorAvaliador(
                 "Profa. Dra. Julia Mendes", "julia.mendes@uvv.br", "aval002", senha, "UVV"));
-        salvar(new ProfessorAvaliador(
+        ProfessorAvaliador claudia = salvar(new ProfessorAvaliador(
                 "Profa. Dra. Claudia Nunes", "claudia.nunes@ufes.br", "aval003", senha, "UFES (avaliadora externa)"));
 
         // ---------------------------------------------------------------- alunos
@@ -128,6 +128,9 @@ public class DadosDeExemplo implements CommandLineRunner {
         concluir(tccAna, "Entrega 03 - Desenvolvimento e Resultados", -15);
         tccAna.enviarVersaoFinalAoOrientador(pdf("monografia_final_ana_souza.pdf", "Monografia - Versão Final"),
                 "Versão final com as correções da última revisão.", dia(-1, 18));
+        // Sprint 7: Ricardo já aceitou o convite; o de Claudia aguarda resposta (US17)
+        tccAna.convidarParaBanca(List.of(ricardo, claudia), jorge, dia(-1, 19));
+        tccAna.responderConvite(ricardo, true, dia(0, 8));
 
         // ---------------------------------------------------------------- TCC 3: já encaminhado à banca
         Tcc tccLucas = new Tcc("Chatbot com IA para Atendimento da Secretaria Acadêmica",
@@ -137,8 +140,10 @@ public class DadosDeExemplo implements CommandLineRunner {
         concluir(tccLucas, "Entrega 03 - Avaliação com Usuários", -12);
         tccLucas.enviarVersaoFinalAoOrientador(pdf("monografia_final_lucas_ramos.pdf", "Monografia - Versão Final"),
                 null, dia(-6, 15));
-        tccLucas.encaminharVersaoFinalParaBanca(List.of(ricardo, julia),
-                "Defesa prevista para a próxima semana.", dia(-4, 10));
+        tccLucas.convidarParaBanca(List.of(ricardo, julia), jorge, dia(-8, 10));
+        tccLucas.responderConvite(ricardo, true, dia(-7, 9));
+        tccLucas.responderConvite(julia, true, dia(-7, 15));
+        tccLucas.encaminharVersaoFinalParaBanca("Defesa prevista para a próxima semana.", dia(-4, 10));
 
         // ---------------------------------------------------------------- TCC 4: início, com entrega atrasada
         Tcc tccRafael = new Tcc("Análise de Desempenho de Bancos de Dados NoSQL", hoje.minusDays(30), rafael, jorge);
@@ -166,6 +171,8 @@ public class DadosDeExemplo implements CommandLineRunner {
         String trabalhoLucas = "\"" + tccLucas.getTema() + "\" (Lucas Pereira Ramos)";
         avisar(ricardo, "Você recebeu a versão final do TCC " + trabalhoLucas + " para avaliação.", tccLucas, -4);
         avisar(julia, "Você recebeu a versão final do TCC " + trabalhoLucas + " para avaliação.", tccLucas, -4);
+        avisar(claudia, jorge.getNome() + " convidou você para compor a banca do TCC \"" + tccAna.getTema()
+                + "\" (Ana Beatriz Souza). Responda ao convite em Bancas.", tccAna, -1);
 
         LOG.info("Dados de exemplo carregados. Logins (senha {}): aluno 202310001, professor prof001, avaliador aval001",
                 SENHA_PADRAO);

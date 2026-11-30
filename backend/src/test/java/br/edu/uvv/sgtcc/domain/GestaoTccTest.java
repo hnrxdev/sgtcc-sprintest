@@ -4,10 +4,12 @@ import br.edu.uvv.sgtcc.exception.RegraNegocioException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static br.edu.uvv.sgtcc.domain.UsuariosDeTeste.comId;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,8 +26,8 @@ class GestaoTccTest {
 
     @BeforeEach
     void preparar() {
-        aluno = new Aluno("Aluno Teste", "aluno@uvv.br", "1", "hash", "Ciência da Computação", null, null);
-        orientador = new ProfessorOrientador("Orientador Teste", "prof@uvv.br", "2", "hash");
+        aluno = comId(new Aluno("Aluno Teste", "aluno@uvv.br", "1", "hash", "Ciência da Computação", null, null), 1);
+        orientador = comId(new ProfessorOrientador("Orientador Teste", "prof@uvv.br", "2", "hash"), 2);
         tcc = Tcc.cadastrar("  Tema inicial  ", HOJE.minusDays(10), aluno, orientador, HOJE);
     }
 
@@ -94,14 +96,23 @@ class GestaoTccTest {
     }
 
     @Test
-    void concluirExigeVersaoFinalEncaminhadaABanca() {
+    void concluirExigeVersaoFinalEncaminhadaEAvaliacaoDaBancaEncerrada() {
         RegraNegocioException erro = assertThrows(RegraNegocioException.class,
                 () -> tcc.alterarSituacao(SituacaoTcc.CONCLUIDO, null, AGORA));
         assertTrue(erro.getMessage().contains("banca"));
 
         tcc.enviarVersaoFinalAoOrientador(new ArquivoArmazenado("final.pdf", "f.pdf", "application/pdf", 1), null, AGORA);
-        ProfessorAvaliador avaliador = new ProfessorAvaliador("Avaliador", "av@uvv.br", "3", "hash", "UVV");
-        tcc.encaminharVersaoFinalParaBanca(List.of(avaliador), null, AGORA);
+        ProfessorAvaliador avaliador = comId(new ProfessorAvaliador("Avaliador", "av@uvv.br", "3", "hash", "UVV"), 3);
+        tcc.convidarParaBanca(List.of(avaliador), orientador, AGORA);
+        tcc.responderConvite(avaliador, true, AGORA);
+        tcc.encaminharVersaoFinalParaBanca(null, AGORA);
+
+        // Sprint 7: ainda falta a avaliação da banca
+        assertThrows(RegraNegocioException.class, () -> tcc.alterarSituacao(SituacaoTcc.CONCLUIDO, null, AGORA));
+        tcc.registrarAvaliacao(orientador, new BigDecimal("9.5"), "Ótimo trabalho", AGORA);
+        tcc.encerrarAvaliacao(orientador, AGORA);
+        tcc.registrarAvaliacao(avaliador, new BigDecimal("9.5"), "Muito bom", AGORA);
+        tcc.encerrarAvaliacao(avaliador, AGORA);
 
         tcc.alterarSituacao(SituacaoTcc.CONCLUIDO, "Aprovado com nota 9,5", AGORA);
         assertEquals(SituacaoTcc.CONCLUIDO, tcc.getSituacao());

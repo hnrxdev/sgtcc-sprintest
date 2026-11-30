@@ -65,4 +65,18 @@ export const STATUS = {
   // Revisão
   APROVADO: { rotulo: 'Aprovado', tom: 'sucesso' },
   CORRECAO_NECESSARIA: { rotulo: 'Correção necessária', tom: 'perigo' },
+  // Sprint 7 — convite da banca (PENDENTE reaproveita o rótulo da entrega)
+  ACEITO: { rotulo: 'Aceito', tom: 'sucesso' },
+  RECUSADO: { rotulo: 'Recusado', tom: 'perigo' },
+  CANCELADO: { rotulo: 'Cancelado', tom: 'neutro' },
+  // Sprint 7 — avaliação de cada membro da banca
+  AGUARDANDO: { rotulo: 'Aguardando avaliação', tom: 'neutro' },
+  REGISTRADA: { rotulo: 'Avaliação em aberto', tom: 'alerta' },
+  ENCERRADA: { rotulo: 'Avaliação encerrada', tom: 'sucesso' },
+}
+
+/** Nota da banca no formato brasileiro: 8.5 → "8,5". */
+export function nota(valor) {
+  if (valor == null) return '—'
+  return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
 }

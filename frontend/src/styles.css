@@ -659,6 +659,13 @@ select.entrada { appearance: auto; }
 .banca { display: flex; flex-direction: column; gap: 10px; }
 .banca__membro { display: flex; align-items: center; gap: 12px; }
 
+/* Sprint 7 — banca: membros, convites e avaliação */
+.membro-banca { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.membro-banca:last-child { padding-bottom: 0; border-bottom: 0; }
+.lista-convites { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.convite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.convite-card__acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+
 .resultado { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
 .resultado__nota { font-size: 22px; font-weight: 700; color: var(--navy); }
 
