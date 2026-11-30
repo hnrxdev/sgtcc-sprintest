@@ -131,11 +131,38 @@ class FluxoSprint5Test {
         String avaliadores = mvc.perform(get("/api/avaliadores").header(USUARIO, professor))
                 .andReturn().getResponse().getContentAsString();
         long avaliador = JsonPath.<Number>read(avaliadores, "$[0].id").longValue();
-        mvc.perform(post("/api/tccs/{id}/versao-final/encaminhamento", tccId)
+
+        // Sprint 7: o avaliador é convidado, aceita e só então a versão final vai para a banca
+        String banca = mvc.perform(post("/api/tccs/{id}/banca/convites", tccId)
                         .header(USUARIO, professor)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"avaliadoresIds\": [" + avaliador + "]}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        java.util.List<Number> convite = JsonPath.read(banca, "$.convites[?(@.avaliador.id == " + avaliador + ")].id");
+        mvc.perform(post("/api/convites-banca/{id}/resposta", convite.get(0).longValue())
+                        .header(USUARIO, avaliador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"aceitar\": true}"))
                 .andExpect(status().isOk());
+        mvc.perform(post("/api/tccs/{id}/versao-final/encaminhamento", tccId)
+                        .header(USUARIO, professor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+
+        // sem as avaliações encerradas, não conclui
+        mvc.perform(editar(tccId, professor, "Tema para concluir", "CONCLUIDO", "Aprovado pela banca"))
+                .andExpect(status().isUnprocessableEntity());
+        for (long membro : new long[]{professor, avaliador}) {
+            mvc.perform(put("/api/tccs/{id}/banca/minha-avaliacao", tccId)
+                            .header(USUARIO, membro)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nota\": 9.5, \"mensagem\": \"Trabalho aprovado\"}"))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/tccs/{id}/banca/minha-avaliacao/encerramento", tccId).header(USUARIO, membro))
+                    .andExpect(status().isOk());
+        }
 
         mvc.perform(editar(tccId, professor, "Tema para concluir", "CONCLUIDO", "Aprovado pela banca"))
                 .andExpect(status().isOk())

@@ -22,8 +22,11 @@ export default function EditarTccModal({ tcc, aoFechar, aoSalvar }) {
   const exigeMotivo = mudouSituacao && (situacao === 'REPROVADO' || reabrindo)
   const temaBloqueado = tcc.situacao !== 'EM_ANDAMENTO' && !reabrindo
   const concluirSemBanca = situacao === 'CONCLUIDO' && mudouSituacao && tcc.versaoFinal.situacao !== 'ENCAMINHADA_BANCA'
+  // Sprint 7: concluir também exige que o orientador e toda a banca tenham encerrado a avaliação
+  const concluirSemAvaliacao = situacao === 'CONCLUIDO' && mudouSituacao && !concluirSemBanca && !tcc.avaliacaoBancaConcluida
+  const bloqueado = concluirSemBanca || concluirSemAvaliacao
   const mudouAlgo = mudouSituacao || tema.trim() !== tcc.tema
-  const valido = tema.trim() && mudouAlgo && (!exigeMotivo || motivo.trim()) && !concluirSemBanca
+  const valido = tema.trim() && mudouAlgo && (!exigeMotivo || motivo.trim()) && !bloqueado
 
   async function salvar() {
     setEnviando(true)
@@ -84,7 +87,11 @@ export default function EditarTccModal({ tcc, aoFechar, aoSalvar }) {
         <div className="aviso aviso--alerta">Só é possível concluir o TCC depois que a versão final for encaminhada à banca.</div>
       )}
 
-      {mudouSituacao && !concluirSemBanca && (
+      {concluirSemAvaliacao && (
+        <div className="aviso aviso--alerta">Só é possível concluir o TCC depois que você e todos os avaliadores da banca encerrarem a avaliação.</div>
+      )}
+
+      {mudouSituacao && !bloqueado && (
         <label className="campo">
           <span className="campo__rotulo">
             {situacao === 'REPROVADO' ? 'Motivo da reprovação' : reabrindo ? 'Motivo da reabertura' : 'Observação (opcional)'}

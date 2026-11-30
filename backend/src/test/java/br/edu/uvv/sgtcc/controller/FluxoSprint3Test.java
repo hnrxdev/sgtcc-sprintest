@@ -144,37 +144,48 @@ class FluxoSprint3Test {
     @Test
     void orientadorEncaminhaVersaoFinalParaBanca() throws Exception {
         long professor = login("prof001");
+        // Nos dados de exemplo, Ricardo aceitou o convite para a banca da Ana e o da Claudia está pendente.
         long tccAna = idDoOrientando(professor, "202310002"); // versão final ENVIADA_AO_ORIENTADOR
-        long ricardo = idDoAvaliador(professor, "ricardo.martins@uvv.br");
-        long claudia = idDoAvaliador(professor, "claudia.nunes@ufes.br");
 
         mvc.perform(get("/api/tccs/{id}/versao-final/arquivo", tccAna).header(USUARIO, professor))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/pdf"));
 
+        // Sprint 7: a banca vem dos convites aceitos
         mvc.perform(post("/api/tccs/{id}/versao-final/encaminhamento", tccAna)
                         .header(USUARIO, professor)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"avaliadoresIds\": [" + ricardo + ", " + claudia + "], "
-                                + "\"observacoes\": \"Defesa em 30/11\"}"))
+                        .content("{\"observacoes\": \"Defesa em 30/11\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.situacao").value("ENCAMINHADA_BANCA"))
                 .andExpect(jsonPath("$.dataEncaminhamento").exists())
-                .andExpect(jsonPath("$.avaliadores.length()").value(2));
+                .andExpect(jsonPath("$.avaliadores.length()").value(1));
 
-        // a avaliadora recebe o trabalho e uma notificação
-        long avaliadora = login("aval003");
-        mvc.perform(get("/api/trabalhos-recebidos").header(USUARIO, avaliadora))
+        // o avaliador que aceitou recebe o trabalho
+        long ricardo = login("aval001");
+        mvc.perform(get("/api/trabalhos-recebidos").header(USUARIO, ricardo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].tccId", hasItem((int) tccAna)));
-        mvc.perform(get("/api/notificacoes").header(USUARIO, avaliadora))
+
+        // a avaliadora que aceita depois do encaminhamento também recebe o trabalho e a notificação
+        long claudia = login("aval003");
+        List<Number> convites = JsonPath.read(json(get("/api/minhas-bancas"), claudia),
+                "$[?(@.tccId == " + tccAna + ")].meuConvite.id");
+        mvc.perform(post("/api/convites-banca/{id}/resposta", convites.get(0).longValue())
+                        .header(USUARIO, claudia)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"aceitar\": true}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/trabalhos-recebidos").header(USUARIO, claudia))
+                .andExpect(jsonPath("$[*].tccId", hasItem((int) tccAna)));
+        mvc.perform(get("/api/notificacoes").header(USUARIO, claudia))
                 .andExpect(jsonPath("$.naoLidas").value(greaterThanOrEqualTo(1)));
 
         // não pode encaminhar duas vezes
         mvc.perform(post("/api/tccs/{id}/versao-final/encaminhamento", tccAna)
                         .header(USUARIO, professor)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"avaliadoresIds\": [" + ricardo + "]}"))
+                        .content("{}"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -183,19 +194,12 @@ class FluxoSprint3Test {
         long jorge = login("prof001");
         long marina = login("prof002");
         long tccAna = idDoOrientando(jorge, "202310002");
-        long ricardo = idDoAvaliador(jorge, "ricardo.martins@uvv.br");
 
         mvc.perform(post("/api/tccs/{id}/versao-final/encaminhamento", tccAna)
                         .header(USUARIO, marina)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"avaliadoresIds\": [" + ricardo + "]}"))
+                        .content("{}"))
                 .andExpect(status().isForbidden());
-
-        mvc.perform(post("/api/tccs/{id}/versao-final/encaminhamento", tccAna)
-                        .header(USUARIO, jorge)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"avaliadoresIds\": []}"))
-                .andExpect(status().isBadRequest());
     }
 
     @Test

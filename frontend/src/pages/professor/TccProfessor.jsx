@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRightLeft, Ban, CheckCircle2, ClipboardCheck, ClipboardPlus, GraduationCap, Hourglass, Pencil, Send } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Ban, CheckCircle2, ClipboardCheck, ClipboardPlus, Hourglass, Pencil, Send, Users } from 'lucide-react'
 import Layout from '../../components/Layout.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import Arquivo from '../../components/Arquivo.jsx'
 import Timeline from '../../components/Timeline.jsx'
 import Modal from '../../components/Modal.jsx'
 import { ListaEnvios } from '../../components/DetalheEntrega.jsx'
+import BancaPainel from '../../components/BancaPainel.jsx'
 import { Carregando, ErroCarregamento, Vazio } from '../../components/Feedback.jsx'
 import { useToast } from '../../components/Toast.jsx'
 import { useCarregar } from '../../useCarregar.js'
@@ -18,25 +19,27 @@ import RevisarEntregaModal from './RevisarEntregaModal.jsx'
 import EditarTccModal from './EditarTccModal.jsx'
 import TransferirOrientacaoModal from './TransferirOrientacaoModal.jsx'
 
-/** US14 — Professor encaminha a versão final do aluno para a banca de avaliadores. */
-function EncaminharBanca({ tcc, aoEncaminhar }) {
+/**
+ * US14 — Professor encaminha a versão final do aluno para a banca de avaliadores.
+ * Sprint 7: a banca é formada pelos avaliadores que aceitaram o convite (US16 a US18).
+ */
+function EncaminharBanca({ tcc, banca, aoEncaminhar }) {
   const toast = useToast()
-  const avaliadores = useCarregar('/avaliadores')
-  const [marcados, setMarcados] = useState([])
   const [observacoes, setObservacoes] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
 
-  const alternar = (id) => setMarcados((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]))
-  const escolhidos = (avaliadores.dados ?? []).filter((a) => marcados.includes(a.id))
+  const escolhidos = (banca?.membros ?? [])
+    .filter((m) => m.papel === 'AVALIADOR')
+    .map((m) => ({ id: m.id, nome: m.nome, instituicao: m.instituicao }))
+  const pendentes = (banca?.convites ?? []).filter((c) => c.situacao === 'PENDENTE').length
 
   async function encaminhar() {
     setEnviando(true)
     setErro('')
     try {
       const versaoFinal = await api.post(`/tccs/${tcc.id}/versao-final/encaminhamento`, {
-        avaliadoresIds: marcados,
         observacoes: observacoes.trim() || null,
       })
       setConfirmando(false)
@@ -52,30 +55,23 @@ function EncaminharBanca({ tcc, aoEncaminhar }) {
 
   return (
     <div className="formulario mt-16">
-      <div>
-        <span className="campo__rotulo">Professores avaliadores (banca)</span>
-        {avaliadores.carregando ? (
-          <Carregando />
-        ) : (
-          <div className="avaliadores mt-8">
-            {(avaliadores.dados ?? []).map((a) => (
-              <label key={a.id} className={`avaliador ${marcados.includes(a.id) ? 'avaliador--marcado' : ''}`}>
-                <input type="checkbox" checked={marcados.includes(a.id)} onChange={() => alternar(a.id)} />
-                <div>
-                  <div className="avaliador__nome">{a.nome}</div>
-                  <div className="avaliador__inst">{a.instituicao} · {a.email}</div>
-                </div>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
+      {escolhidos.length ? (
+        <p className="texto-pequeno texto-suave">
+          A versão final vai para os {escolhidos.length} avaliador(es) que aceitaram o convite.
+          {pendentes > 0 && ` Quem aceitar depois (${pendentes} convite(s) pendente(s)) também recebe.`}
+        </p>
+      ) : (
+        <div className="aviso aviso--alerta">
+          <Hourglass size={18} />
+          <span>Convide avaliadores em “Banca avaliadora” e aguarde ao menos um aceite para encaminhar.</span>
+        </div>
+      )}
       <label className="campo">
         <span className="campo__rotulo">Observações para a banca e o aluno (opcional)</span>
         <textarea className="entrada" value={observacoes} maxLength={2000} onChange={(e) => setObservacoes(e.target.value)} placeholder="Ex.: data prevista da defesa" />
       </label>
       {erro && <div className="aviso aviso--perigo">{erro}</div>}
-      <button className="btn btn--sucesso btn--bloco" disabled={!marcados.length || enviando} onClick={() => setConfirmando(true)}>
+      <button className="btn btn--sucesso btn--bloco" disabled={!escolhidos.length || enviando} onClick={() => setConfirmando(true)}>
         <Send size={16} /> Encaminhar para a banca
       </button>
 
@@ -111,6 +107,7 @@ export default function TccProfessor() {
   const toast = useToast()
   const tcc = useCarregar(`/tccs/${tccId}`)
   const historico = useCarregar(`/tccs/${tccId}/historico`)
+  const banca = useCarregar(`/tccs/${tccId}/banca`)
   const [solicitando, setSolicitando] = useState(false)
   const [revisando, setRevisando] = useState(null)
   const [editando, setEditando] = useState(false)
@@ -141,6 +138,13 @@ export default function TccProfessor() {
   function aoTransferir(destino) {
     toast(`Orientação transferida para ${destino.nome}.`)
     navegar('/professor', { replace: true })
+  }
+
+  /** Sprint 7: convites e avaliações mudam a banca, o histórico e se o TCC já pode ser concluído. */
+  function aoAtualizarBanca(atualizada) {
+    banca.setDados(atualizada)
+    historico.recarregar()
+    if (atualizada.avaliacaoConcluida !== t.avaliacaoBancaConcluida) tcc.setDados({ ...t, avaliacaoBancaConcluida: atualizada.avaliacaoConcluida })
   }
 
   function aoRevisar(atualizada, resultado) {
@@ -274,7 +278,7 @@ export default function TccProfessor() {
             )}
 
             {emAndamento && vf.situacao === 'ENVIADA_AO_ORIENTADOR' && (
-              <EncaminharBanca tcc={t} aoEncaminhar={(versaoFinal) => { tcc.setDados({ ...t, versaoFinal }); historico.recarregar() }} />
+              <EncaminharBanca tcc={t} banca={banca.dados} aoEncaminhar={(versaoFinal) => { tcc.setDados({ ...t, versaoFinal }); historico.recarregar(); banca.recarregar() }} />
             )}
 
             {vf.situacao === 'ENCAMINHADA_BANCA' && (
@@ -282,10 +286,6 @@ export default function TccProfessor() {
                 <div className="aviso aviso--sucesso">
                   <CheckCircle2 size={18} />
                   <span>Encaminhada à banca em <strong>{dataHora(vf.dataEncaminhamento)}</strong>.</span>
-                </div>
-                <div>
-                  <h3 className="negrito linha" style={{ marginBottom: 12 }}><GraduationCap size={18} /> Banca avaliadora</h3>
-                  <MembrosBanca avaliadores={vf.avaliadores} />
                 </div>
                 {vf.observacoesOrientador && (
                   <div className="parecer">
@@ -295,6 +295,12 @@ export default function TccProfessor() {
                 )}
               </div>
             )}
+
+            <hr className="divisor" />
+            <h2 className="card__titulo linha" style={{ marginBottom: 14 }}><Users size={18} /> Banca avaliadora</h2>
+            {banca.erro ? (
+              <ErroCarregamento erro={banca.erro} aoTentarDeNovo={banca.recarregar} />
+            ) : banca.dados ? <BancaPainel banca={banca.dados} aoAtualizar={aoAtualizarBanca} /> : <Carregando />}
           </aside>
         </div>
       </div>

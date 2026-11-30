@@ -22,15 +22,14 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * Sprint 3:
  * - Aluno encaminha a versão final do TCC para o professor orientador.
  * - Professor encaminha a versão final do aluno para a banca de avaliadores (US14).
+ *   Desde a Sprint 7 a banca vem dos convites aceitos (ver BancaService).
  */
 @Service
 public class VersaoFinalService {
@@ -84,19 +83,16 @@ public class VersaoFinalService {
     @Transactional
     public VersaoFinalDTO encaminharParaBanca(Long tccId, Long usuarioId, EncaminhamentoBancaRequest request) {
         usuarioService.exigirPerfil(usuarioId, Perfil.ORIENTADOR);
-        Tcc tcc = tccService.buscar(tccId);
+        Tcc tcc = tccRepository.buscarParaAlteracao(tccId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("TCC não encontrado."));
         if (!tcc.orientadoPor(usuarioId)) {
             throw new AcessoNegadoException("Somente o orientador atual do TCC pode encaminhá-lo à banca.");
         }
 
-        Set<Long> ids = new LinkedHashSet<>(request.avaliadoresIds());
-        List<ProfessorAvaliador> banca = avaliadorRepository.findAllById(ids);
-        if (banca.size() != ids.size()) {
-            throw new RecursoNaoEncontradoException("Um ou mais professores avaliadores não foram encontrados.");
-        }
-
-        tcc.encaminharVersaoFinalParaBanca(banca, request.observacoes(), LocalDateTime.now(clock));
+        // Sprint 7: a banca é formada pelos avaliadores que aceitaram o convite (US16 a US18)
+        tcc.encaminharVersaoFinalParaBanca(request.observacoes(), LocalDateTime.now(clock));
         tccRepository.flush();
+        List<ProfessorAvaliador> banca = List.copyOf(tcc.getVersaoFinal().getAvaliadores());
 
         String nomesBanca = banca.stream().map(Usuario::getNome).collect(Collectors.joining(", "));
         String trabalho = "\"" + tcc.getTema() + "\" (" + tcc.getAluno().getNome() + ")";

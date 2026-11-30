@@ -5,6 +5,22 @@ Projeto da disciplina de Programação Orientada a Objetos 2 (UVV — Ciência d
 - **Back-end:** Java 17 + Spring Boot 3.5 (Web, Data JPA, Validation), banco **PostgreSQL** no localhost
 - **Front-end:** React 18 + Vite + React Router, baseado no protótipo do Figma (Sprint 2)
 
+## Sprint 7 — user stories implementadas
+
+| User story | Onde está no front-end | API | Regra de domínio |
+|---|---|---|---|
+| **Gerenciar composição da banca** (US16) | Professor → *Meus orientandos* → TCC do aluno → *Banca avaliadora* → *Convidar avaliadores* (e *Cancelar* nos convites pendentes) | `GET /api/tccs/{id}/banca`, `GET /api/tccs/{id}/banca/avaliadores-disponiveis`, `POST /api/tccs/{id}/banca/convites` (JSON: `avaliadoresIds`) e `POST /api/convites-banca/{id}/cancelamento` | `Tcc.convidarParaBanca()` e `Tcc.cancelarConvite()` |
+| **Responder ao convite da banca** (US17) | Avaliador → *Bancas* → *Convites pendentes* → *Aceitar convite* / *Recusar* | `GET /api/minhas-bancas` e `POST /api/convites-banca/{id}/resposta` (JSON: `aceitar`) | `Tcc.responderConvite()` |
+| **Convidar novos participantes para a banca** (US18) | Avaliador → *Bancas* → *Minhas bancas* → *Convidar avaliadores* | `POST /api/tccs/{id}/banca/convites` | `Tcc.podeConvidarParaBanca()` |
+| **Avaliar o TCC** (US19) | *Minha avaliação*, na banca do orientador e do avaliador | `PUT /api/tccs/{id}/banca/minha-avaliacao` (JSON: `nota`, `mensagem`) | `Tcc.registrarAvaliacao()` e `AvaliacaoBanca.registrar()` |
+| **Encerrar avaliação individual da banca** (US20) | *Minha avaliação* → *Encerrar avaliação* | `POST /api/tccs/{id}/banca/minha-avaliacao/encerramento` | `Tcc.encerrarAvaliacao()` e `Tcc.isAvaliacaoDaBancaConcluida()` |
+
+A banca agora é formada por **convites**. O orientador convida professores avaliadores, que aceitam ou recusam. Quem aceitou também pode convidar outros. O encaminhamento da versão final (US14) não pede mais a lista de avaliadores: ele envia para quem aceitou e exige ao menos um aceite. Quem aceitar depois do encaminhamento também recebe a versão final.
+
+Depois do encaminhamento, o orientador e cada avaliador registram uma nota de 0 a 10 (com até uma casa decimal) e uma mensagem. Dá para corrigir até encerrar. Depois de encerrada, a avaliação não muda mais. O orientador vê a nota e a mensagem de cada membro assim que ele encerra. Quando todos encerram, ele vê a média e pode concluir o TCC: **concluir agora exige que todas as avaliações estejam encerradas**.
+
+[Explicação do código da Sprint 7](explica%C3%A7%C3%A3o%20sp7.md)
+
 ## Sprint 6 — user stories implementadas
 
 | User story | Onde está no front-end | API | Regra de domínio |
@@ -62,7 +78,7 @@ O orientador pode anexar um **documento revisado**, com as anotações dele, que
 |---|---|---|---|
 | **Aluno realizar uma entrega** (US05, com reenvio da US08) | Aluno → *Minhas entregas* → painel "Nova entrega" (rascunho, enviar para revisão, cancelar) | `POST /api/entregas/{id}/envios` (multipart: `arquivo`, `observacoes`, `acao=RASCUNHO\|REVISAO`) | `Entrega.salvarRascunho()` / `Entrega.enviarParaRevisao()` |
 | **Aluno encaminha a versão final do TCC para o professor orientador** | Aluno → *Versão final e banca* | `POST /api/tccs/{id}/versao-final` (multipart: `arquivo` PDF, `observacoes`) | `Tcc.enviarVersaoFinalAoOrientador()` |
-| **Professor encaminha a versão final do aluno para a banca de avaliadores** (US14) | Professor → *Meus orientandos* → TCC do aluno → "Versão final e banca" | `POST /api/tccs/{id}/versao-final/encaminhamento` (JSON: `avaliadoresIds`, `observacoes`) | `Tcc.encaminharVersaoFinalParaBanca()` |
+| **Professor encaminha a versão final do aluno para a banca de avaliadores** (US14) | Professor → *Meus orientandos* → TCC do aluno → "Versão final e banca" | `POST /api/tccs/{id}/versao-final/encaminhamento` (JSON: `observacoes`; desde a Sprint 7 a banca vem dos convites aceitos) | `Tcc.encaminharVersaoFinalParaBanca()` |
 
 Junto com as três, entraram o que elas precisavam para serem demonstradas:
 
@@ -128,7 +144,7 @@ Abra http://localhost:5173. O Vite repassa as chamadas `/api` para o back-end.
 | Perfil | Matrícula | Situação de exemplo |
 |---|---|---|
 | Aluno | `202310001` | Feliphe: entregas em todos os estados e versão final ainda não enviada → **demonstra as user stories 1 e 2** |
-| Aluno | `202310002` | Ana: versão final já está com o orientador |
+| Aluno | `202310002` | Ana: versão final já está com o orientador; Ricardo aceitou a banca e o convite de Claudia está pendente → **demonstra a Sprint 7** |
 | Aluno | `202310003` | Lucas: versão final já encaminhada à banca |
 | Aluno | `202310004` | Rafael: TCC no início → **bom para demonstrar a Sprint 4** (solicitar, revisar, corrigir e concluir) |
 
@@ -137,6 +153,16 @@ Abra http://localhost:5173. O Vite repassa as chamadas `/api` para o back-end.
 | Avaliador | `aval001`, `aval002`, `aval003` | Ricardo, Julia e Claudia (banca) |
 
 Para demonstrar a Sprint 5, crie um aluno novo pela tela de login (*Cadastrar*): ele ainda não tem TCC.
+
+### Roteiro de demonstração — Sprint 7
+1. Entre como `aval003` (Claudia). Em *Bancas*, o convite para a banca da Ana aparece em *Convites pendentes*. Clique em *Aceitar convite* (US17).
+2. Ainda como Claudia, em *Minhas bancas*, clique em *Convidar avaliadores* e convide Julia (US18).
+3. Entre como `aval002` (Julia) e recuse o convite. O orientador recebe o aviso.
+4. Entre como `prof001` e abra o TCC da Ana. Em *Banca avaliadora*, veja os membros e os convites. Convide de novo e cancele um convite pendente, se quiser (US16).
+5. Em *Versão final e banca*, clique em *Encaminhar para a banca*: a versão final vai para Ricardo e Claudia.
+6. Em *Minha avaliação*, informe a nota e a mensagem, salve e clique em *Encerrar avaliação* (US19 e US20).
+7. Entre como `aval001` e `aval003`, avalie e encerre. O orientador é notificado a cada encerramento.
+8. Como `prof001`, veja as notas, as mensagens e a média da banca. Em *Editar TCC*, marque *Concluído*.
 
 ### Roteiro de demonstração — Sprint 6
 1. Entre como `prof001` e abra o TCC de Feliphe em *Meus orientandos*. Os dados de exemplo já incluem entregas revisadas.
@@ -166,24 +192,25 @@ Também dá para revisar a Entrega 04 do Feliphe, que já vem *Em revisão* nos 
 1. Entre como `202310001`. Em **Minhas entregas**, clique em *Enviar trabalho* na Entrega 05, anexe um PDF e clique em *Enviar para revisão*.
 2. Na Entrega 03 (correção solicitada), faça *Salvar como rascunho* e depois *Enviar para revisão*. O envio vira a versão 2.
 3. Em **Versão final e banca**, anexe um PDF e clique em *Encaminhar para o professor*.
-4. Saia e entre como `prof001`. O sininho mostra os avisos. Abra o TCC da Ana, marque os avaliadores e clique em *Encaminhar para a banca*.
-5. Entre como `aval003`. O trabalho aparece em **Trabalhos recebidos**, com o PDF para baixar.
+4. Saia e entre como `prof001`. O sininho mostra os avisos. Abra o TCC da Ana e clique em *Encaminhar para a banca* (desde a Sprint 7, a banca vem dos convites aceitos).
+5. Entre como `aval001`. O trabalho aparece em **Bancas** → *Minhas bancas*, com o PDF para baixar.
 
 ## Estrutura
 
 ```
 backend/src/main/java/br/edu/uvv/sgtcc/
 ├── domain/       entidades e regras (Usuario abstrata → Aluno, ProfessorOrientador, ProfessorAvaliador;
-│                 Tcc, Entrega, Envio, Revisao, Correcao, VersaoFinal, RegistroHistorico, Notificacao, enums)
+│                 Tcc, Entrega, Envio, Revisao, Correcao, VersaoFinal, ConviteBanca, AvaliacaoBanca,
+│                 RegistroHistorico, Notificacao, enums)
 ├── repository/   interfaces Spring Data JPA
-├── service/      casos de uso (EntregaService, OrientacaoService, GestaoTccService, VersaoFinalService, TccService...) e permissões
+├── service/      casos de uso (EntregaService, OrientacaoService, GestaoTccService, VersaoFinalService, BancaService, TccService...) e permissões
 ├── controller/   endpoints REST
 ├── dto/          records de entrada/saída da API
 ├── exception/    exceções de negócio + TratadorDeErros (JSON padronizado)
 └── config/       Clock, BCrypt, CORS e DadosDeExemplo
 frontend/src/
 ├── pages/aluno | professor | avaliador
-├── components/   Layout, TabelaEntregas, SeletorArquivo, Timeline, Notificacoes...
+├── components/   Layout, TabelaEntregas, SeletorArquivo, Timeline, Notificacoes, BancaPainel, ConvidarBancaModal...
 └── api.js        cliente HTTP
 ```
 

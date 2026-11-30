@@ -91,13 +91,24 @@ public class VersaoFinal {
             throw new RegraNegocioException("O aluno ainda não enviou a versão final do TCC.");
         }
         if (banca == null || banca.isEmpty()) {
-            throw new RegraNegocioException("Selecione ao menos um professor avaliador para compor a banca.");
+            throw new RegraNegocioException(
+                    "A banca ainda não tem avaliadores. Convide professores e aguarde ao menos um aceite.");
         }
         this.avaliadores.clear();
         this.avaliadores.addAll(banca);
         this.observacoesOrientador = observacoes == null || observacoes.isBlank() ? null : observacoes.trim();
         this.dataEncaminhamento = momento;
         this.situacao = SituacaoVersaoFinal.ENCAMINHADA_BANCA;
+    }
+
+    /** Sprint 7 — quem aceita o convite depois do encaminhamento também recebe a versão final. */
+    void incluirAvaliador(ProfessorAvaliador avaliador) {
+        if (situacao != SituacaoVersaoFinal.ENCAMINHADA_BANCA) {
+            throw new RegraNegocioException("A versão final ainda não foi encaminhada à banca.");
+        }
+        if (!temAvaliador(avaliador.getId())) {
+            avaliadores.add(avaliador);
+        }
     }
 
     public boolean temAvaliador(Long avaliadorId) {

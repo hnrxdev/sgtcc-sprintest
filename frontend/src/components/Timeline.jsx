@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRightLeft, Award, Ban, CheckCircle2, ClipboardList, FileUp, GraduationCap, Pencil, RotateCcw, Send } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Award, Ban, CheckCircle2, ClipboardList, FileUp, GraduationCap, Pencil, RotateCcw, Send, Star, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { dataHora } from '../format.js'
 import { Vazio } from './Feedback.jsx'
 
@@ -16,13 +16,21 @@ const VISUAL = {
   TCC_REPROVADO: { icone: Ban, tom: 'perigo-forte' },
   TCC_REABERTO: { icone: RotateCcw, tom: 'envio' },
   ORIENTACAO_TRANSFERIDA: { icone: ArrowRightLeft, tom: 'neutro' },
+  BANCA_CONVITE_ENVIADO: { icone: UserPlus, tom: 'banca' },
+  BANCA_CONVITE_ACEITO: { icone: UserCheck, tom: 'sucesso' },
+  BANCA_CONVITE_RECUSADO: { icone: UserX, tom: 'perigo' },
+  BANCA_CONVITE_CANCELADO: { icone: UserX, tom: 'neutro' },
+  AVALIACAO_ENCERRADA: { icone: Star, tom: 'banca' },
 }
+
+const TIPOS_BANCA = ['VERSAO_FINAL_ENVIADA', 'VERSAO_FINAL_ENCAMINHADA', 'BANCA_CONVITE_ENVIADO', 'BANCA_CONVITE_ACEITO',
+  'BANCA_CONVITE_RECUSADO', 'BANCA_CONVITE_CANCELADO', 'AVALIACAO_ENCERRADA']
 
 const FILTROS = [
   { id: 'todos', rotulo: 'Todos os registros', tipos: null },
   { id: 'envios', rotulo: 'Envios', tipos: ['ENTREGA_ENVIADA'] },
   { id: 'revisoes', rotulo: 'Revisões', tipos: ['REVISAO_APROVADA', 'CORRECAO_SOLICITADA'] },
-  { id: 'final', rotulo: 'Versão final e banca', tipos: ['VERSAO_FINAL_ENVIADA', 'VERSAO_FINAL_ENCAMINHADA'] },
+  { id: 'final', rotulo: 'Versão final e banca', tipos: TIPOS_BANCA },
   { id: 'solicitacoes', rotulo: 'Solicitações', tipos: ['TCC_CADASTRADO', 'ENTREGA_SOLICITADA'] },
   { id: 'tcc', rotulo: 'Dados do TCC', tipos: ['TCC_CADASTRADO', 'TEMA_ALTERADO', 'TCC_CONCLUIDO', 'TCC_REPROVADO', 'TCC_REABERTO', 'ORIENTACAO_TRANSFERIDA'] },
 ]

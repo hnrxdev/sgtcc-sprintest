@@ -16,7 +16,8 @@ public record TccDetalheDTO(
         UsuarioDTO aluno,
         UsuarioDTO orientador,
         List<EntregaDTO> entregas,
-        VersaoFinalDTO versaoFinal) {
+        VersaoFinalDTO versaoFinal,
+        boolean avaliacaoBancaConcluida) {
 
     public static TccDetalheDTO de(Tcc tcc, LocalDate hoje, boolean incluirRascunhos) {
         List<Entrega> entregas = tcc.getEntregas();
@@ -26,6 +27,6 @@ public record TccDetalheDTO(
         }
         return new TccDetalheDTO(tcc.getId(), tcc.getTema(), tcc.getDataInicio(), tcc.getSituacao(),
                 UsuarioDTO.de(tcc.getAluno()), UsuarioDTO.de(tcc.getOrientador()), entregasDTO,
-                VersaoFinalDTO.de(tcc));
+                VersaoFinalDTO.de(tcc), tcc.isAvaliacaoDaBancaConcluida());
     }
 }
