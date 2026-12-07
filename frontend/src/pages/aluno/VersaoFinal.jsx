@@ -10,10 +10,10 @@ import { Carregando, ErroCarregamento } from '../../components/Feedback.jsx'
 import { useToast } from '../../components/Toast.jsx'
 import { useCarregar } from '../../useCarregar.js'
 import { api } from '../../api.js'
-import { data, dataHora, iniciais } from '../../format.js'
+import { data, dataHora, iniciais, nota } from '../../format.js'
 
-export function Etapas({ situacao }) {
-  const indice = { AGUARDANDO_ENVIO: 0, ENVIADA_AO_ORIENTADOR: 1, ENCAMINHADA_BANCA: 2 }[situacao]
+export function Etapas({ situacao, concluida = false }) {
+  const indice = concluida ? 3 : { AGUARDANDO_ENVIO: 0, ENVIADA_AO_ORIENTADOR: 1, ENCAMINHADA_BANCA: 2 }[situacao]
   const etapas = [
     ['Envio ao orientador', 'aluno'],
     ['Encaminhamento à banca', 'orientador'],
@@ -98,7 +98,7 @@ export default function VersaoFinal() {
             <h2 className="card__titulo" style={{ marginBottom: 18 }}>
               Encaminhamento para banca avaliadora
             </h2>
-            <Etapas situacao={vf.situacao} />
+            <Etapas situacao={vf.situacao} concluida={!!t.resultado} />
 
             {vf.situacao === 'AGUARDANDO_ENVIO' && (
               <div className="aviso aviso--alerta">
@@ -123,6 +123,7 @@ export default function VersaoFinal() {
                 <CheckCircle2 size={18} />
                 <span>
                   <strong>Versão final encaminhada à banca</strong> em {dataHora(vf.dataEncaminhamento)}.
+                  {t.dataApresentacao && <> Apresentação: <strong>{dataHora(t.dataApresentacao)}</strong>.</>}
                 </span>
               </div>
             )}
@@ -194,6 +195,17 @@ export default function VersaoFinal() {
 
           <aside className="card">
             <h2 className="card__titulo">Resultado da banca</h2>
+            {/* US21: o aluno recebe só a nota final e a mensagem do orientador */}
+            {t.resultado ? (
+              <div className="resultado mt-16">
+                <div className="resultado__nota">Nota final: {nota(t.resultado.notaFinal)} / 10,0</div>
+                <div className="parecer" style={{ width: '100%' }}>
+                  <div className="parecer__rotulo">Mensagem do orientador</div>
+                  <p className="mt-8 texto-livre">{t.resultado.mensagem}</p>
+                </div>
+                <p className="texto-pequeno texto-suave">Divulgado em {dataHora(t.resultado.dataDivulgacao)}. Também fica em Revisões e histórico.</p>
+              </div>
+            ) : (
             <div className="resultado mt-16">
               <StatusBadge status="EM_ANDAMENTO" grande />
               <div className="resultado__nota">Nota final: — / 10,0</div>
@@ -207,6 +219,7 @@ export default function VersaoFinal() {
               </div>
               <p className="texto-pequeno texto-suave">O resultado, a nota e a ata ficam disponíveis após a defesa.</p>
             </div>
+            )}
           </aside>
         </div>
       </div>

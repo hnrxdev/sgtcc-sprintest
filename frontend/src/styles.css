@@ -664,6 +664,7 @@ select.entrada { appearance: auto; }
 .membro-banca:last-child { padding-bottom: 0; border-bottom: 0; }
 .lista-convites { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .convite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.texto-livre { white-space: pre-line; overflow-wrap: anywhere; }
 .convite-card__acoes { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .resultado { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }

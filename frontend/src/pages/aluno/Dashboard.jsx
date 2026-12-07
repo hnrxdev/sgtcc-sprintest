@@ -9,7 +9,7 @@ import StatusBadge from '../../components/StatusBadge.jsx'
 import Timeline from '../../components/Timeline.jsx'
 import { Carregando, ErroCarregamento, Vazio } from '../../components/Feedback.jsx'
 import { useCarregar } from '../../useCarregar.js'
-import { data, dataHora } from '../../format.js'
+import { data, dataHora, nota } from '../../format.js'
 
 /** Entrega com o envio mais recente (ou a primeira ainda em aberto). */
 function ultimaEntrega(entregas) {
@@ -119,7 +119,9 @@ export default function Dashboard() {
               {vf.situacao === 'AGUARDANDO_ENVIO' && 'Quando a monografia estiver pronta, encaminhe a versão final ao seu orientador.'}
               {vf.situacao === 'ENVIADA_AO_ORIENTADOR' && `Enviada ao orientador em ${dataHora(vf.dataEnvioOrientador)}. Aguardando encaminhamento à banca.`}
               {vf.situacao === 'ENCAMINHADA_BANCA' && `Encaminhada à banca em ${data(vf.dataEncaminhamento)}.`}
+              {t.dataApresentacao && !t.resultado && ` Apresentação em ${dataHora(t.dataApresentacao)}.`}
             </p>
+            {t.resultado && <p className="resultado__nota mt-16">Nota final: {nota(t.resultado.notaFinal)}</p>}
             <Link to="/aluno/versao-final" className={`btn btn--bloco mt-16 ${vf.situacao === 'AGUARDANDO_ENVIO' ? 'btn--sucesso' : 'btn--contorno'}`}>
               <FileCheck2 size={17} />
               {vf.situacao === 'AGUARDANDO_ENVIO' ? 'Encaminhar versão final' : 'Acompanhar versão final'}

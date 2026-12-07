@@ -3,6 +3,7 @@ package br.edu.uvv.sgtcc.domain;
 import br.edu.uvv.sgtcc.exception.RegraNegocioException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -22,6 +23,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -41,6 +43,7 @@ import java.util.stream.Stream;
 public class Tcc {
 
     private static final DateTimeFormatter DATA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DATA_HORA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -84,6 +87,13 @@ public class Tcc {
     @OneToMany(mappedBy = "tcc", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<AvaliacaoBanca> avaliacoes = new ArrayList<>();
+
+    /** US19 — data e horário da apresentação: a avaliação da banca abre sozinha nesse momento. */
+    private LocalDateTime dataApresentacao;
+
+    /** US21 — resultado divulgado ao aluno; nulo enquanto o orientador não divulgar. */
+    @Embedded
+    private ResultadoBanca resultado;
 
     protected Tcc() {
     }
@@ -264,6 +274,7 @@ public class Tcc {
     public void convidarParaBanca(Collection<ProfessorAvaliador> convidados, Usuario quemConvida,
                                   LocalDateTime momento) {
         garantirEmAndamento();
+        garantirResultadoNaoDivulgado();
         if (!podeConvidarParaBanca(quemConvida.getId())) {
             throw new RegraNegocioException(
                     "Somente o orientador e os avaliadores que aceitaram participar podem convidar para a banca.");
@@ -290,9 +301,14 @@ public class Tcc {
                 quemConvida.getNome() + " convidou " + nomes(convidados) + " para compor a banca", quemConvida, momento);
     }
 
-    /** US17 — o avaliador aceita ou recusa o convite pendente. */
-    public ConviteBanca responderConvite(ProfessorAvaliador avaliador, boolean aceitar, LocalDateTime momento) {
+    /**
+     * US17 — o avaliador aceita ou recusa o convite pendente. A recusa exige o motivo, que fica
+     * no convite (para o orientador) e não no histórico, porque o aluno lê o histórico.
+     */
+    public ConviteBanca responderConvite(ProfessorAvaliador avaliador, boolean aceitar, String motivoRecusa,
+                                         LocalDateTime momento) {
         garantirEmAndamento();
+        garantirResultadoNaoDivulgado();
         ConviteBanca convite = conviteDe(avaliador.getId())
                 .filter(ConviteBanca::isPendente)
                 .orElseThrow(() -> new RegraNegocioException("Não há convite pendente para você nesta banca."));
@@ -304,7 +320,7 @@ public class Tcc {
             registrarEvento(TipoEvento.BANCA_CONVITE_ACEITO,
                     avaliador.getNome() + " aceitou participar da banca", avaliador, momento);
         } else {
-            convite.recusar(momento);
+            convite.recusar(motivoRecusa, momento);
             registrarEvento(TipoEvento.BANCA_CONVITE_RECUSADO,
                     avaliador.getNome() + " recusou o convite para a banca", avaliador, momento);
         }
@@ -322,9 +338,38 @@ public class Tcc {
         return convite;
     }
 
+    /**
+     * US19 — o orientador agenda a apresentação. Exige a versão final já encaminhada à banca para que,
+     * chegado o horário, a avaliação abra sem depender de mais nenhuma ação.
+     */
+    public void agendarApresentacao(LocalDateTime quando, LocalDateTime momento) {
+        garantirEmAndamento();
+        garantirResultadoNaoDivulgado();
+        if (getSituacaoVersaoFinal() != SituacaoVersaoFinal.ENCAMINHADA_BANCA) {
+            throw new RegraNegocioException("Encaminhe a versão final à banca antes de agendar a apresentação.");
+        }
+        if (quando == null) {
+            throw new RegraNegocioException("Informe a data e o horário da apresentação.");
+        }
+        LocalDateTime horario = quando.truncatedTo(ChronoUnit.MINUTES);
+        if (horario.isBefore(momento.truncatedTo(ChronoUnit.MINUTES))) {
+            throw new RegraNegocioException("A apresentação não pode ser agendada para o passado.");
+        }
+        if (dataApresentacao != null && !avaliacoes.isEmpty()) {
+            throw new RegraNegocioException("A banca já começou a avaliar: a apresentação não pode mais ser reagendada.");
+        }
+        if (horario.equals(dataApresentacao)) {
+            return;
+        }
+        registrarEvento(TipoEvento.APRESENTACAO_AGENDADA,
+                (dataApresentacao == null ? "Apresentação agendada para " : "Apresentação reagendada para ")
+                        + horario.format(DATA_HORA_BR), orientador, momento);
+        this.dataApresentacao = horario;
+    }
+
     /** US19 — o membro da banca registra (ou corrige) a nota e a mensagem da sua avaliação. */
     public AvaliacaoBanca registrarAvaliacao(Usuario membro, BigDecimal nota, String mensagem, LocalDateTime momento) {
-        garantirPodeAvaliar(membro.getId());
+        garantirPodeAvaliar(membro.getId(), momento);
         AvaliacaoBanca avaliacao = avaliacaoDe(membro.getId()).orElse(null);
         if (avaliacao == null) {
             AvaliacaoBanca nova = new AvaliacaoBanca(this, membro);
@@ -336,20 +381,55 @@ public class Tcc {
         return avaliacao;
     }
 
-    /** US20 — o membro encerra a avaliação; depois disso ela não muda mais. */
+    /**
+     * US20 — o membro encerra a avaliação; depois disso ela não muda mais.
+     * A nota não vai para o histórico: o aluno lê o histórico e só pode receber a nota final (US21).
+     */
     public AvaliacaoBanca encerrarAvaliacao(Usuario membro, LocalDateTime momento) {
-        garantirPodeAvaliar(membro.getId());
+        garantirPodeAvaliar(membro.getId(), momento);
         AvaliacaoBanca avaliacao = avaliacaoDe(membro.getId())
                 .orElseThrow(() -> new RegraNegocioException(
                         "Registre a nota e a mensagem antes de encerrar a sua avaliação."));
         avaliacao.encerrar(momento);
         registrarEvento(TipoEvento.AVALIACAO_ENCERRADA,
-                membro.getNome() + " encerrou a avaliação da banca com nota " + formatarNota(avaliacao.getNota()),
-                membro, momento);
+                membro.getNome() + " encerrou a avaliação da banca", membro, momento);
         return avaliacao;
     }
 
-    private void garantirPodeAvaliar(Long usuarioId) {
+    /**
+     * US21 — o orientador divulga ao aluno a nota final (média da banca) e a mensagem que escreveu.
+     * A nota é gravada aqui: o resultado oficial não muda depois, mesmo que o orientador do TCC mude.
+     * Convites ainda sem resposta são cancelados, porque a banca está encerrada.
+     *
+     * @return os avaliadores que tiveram o convite cancelado
+     */
+    public List<ProfessorAvaliador> divulgarResultado(String mensagem, LocalDateTime momento) {
+        garantirResultadoNaoDivulgado();
+        BigDecimal media = getMediaDaBanca().orElseThrow(() -> new RegraNegocioException(
+                "O resultado só pode ser divulgado depois que todos os integrantes da banca encerrarem a avaliação."));
+        ResultadoBanca novo = new ResultadoBanca(media, mensagem, momento);
+
+        List<ProfessorAvaliador> cancelados = new ArrayList<>();
+        for (ConviteBanca convite : convites) {
+            if (convite.isPendente()) {
+                convite.cancelar(momento);
+                cancelados.add(convite.getAvaliador());
+            }
+        }
+        this.resultado = novo;
+        registrarEvento(TipoEvento.RESULTADO_DIVULGADO, "Resultado da banca divulgado. Nota final: "
+                + formatarNota(novo.getNotaFinal()) + ". Mensagem do orientador: " + novo.getMensagemFinal(),
+                orientador, momento);
+        return cancelados;
+    }
+
+    private void garantirResultadoNaoDivulgado() {
+        if (resultado != null) {
+            throw new RegraNegocioException("O resultado da banca já foi divulgado ao aluno.");
+        }
+    }
+
+    private void garantirPodeAvaliar(Long usuarioId, LocalDateTime momento) {
         garantirEmAndamento();
         if (!podeAvaliar(usuarioId)) {
             throw new RegraNegocioException(
@@ -359,10 +439,21 @@ public class Tcc {
             throw new RegraNegocioException(
                     "A avaliação só pode ser registrada depois que a versão final for encaminhada à banca.");
         }
+        if (dataApresentacao == null) {
+            throw new RegraNegocioException(
+                    "A avaliação abre no horário da apresentação, que o orientador ainda não agendou.");
+        }
+        if (!isAvaliacaoAberta(momento)) {
+            throw new RegraNegocioException(
+                    "A avaliação só abre no horário da apresentação: " + dataApresentacao.format(DATA_HORA_BR) + ".");
+        }
+        garantirResultadoNaoDivulgado();
     }
 
+    /** Nota no formato brasileiro, com uma casa decimal ou duas quando precisar (8,0; 8,5; 8,83). */
     public static String formatarNota(BigDecimal nota) {
-        return nota.setScale(1, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+        int casas = Math.max(1, Math.min(2, nota.stripTrailingZeros().scale()));
+        return nota.setScale(casas, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
     }
 
     private static String nomes(Collection<? extends Usuario> usuarios) {
@@ -436,8 +527,17 @@ public class Tcc {
         return avaliacoes.stream().filter(a -> a.doMembro(usuarioId)).findFirst();
     }
 
+    /** US19 — a avaliação abre automaticamente na data e no horário da apresentação. */
+    public boolean isAvaliacaoAberta(LocalDateTime momento) {
+        return getSituacaoVersaoFinal() == SituacaoVersaoFinal.ENCAMINHADA_BANCA
+                && dataApresentacao != null && !momento.isBefore(dataApresentacao);
+    }
+
     /** US20 — o orientador e todos os avaliadores da banca encerraram a avaliação. */
     public boolean isAvaliacaoDaBancaConcluida() {
+        if (resultado != null) {
+            return true;
+        }
         if (getSituacaoVersaoFinal() != SituacaoVersaoFinal.ENCAMINHADA_BANCA || getMembrosBanca().isEmpty()) {
             return false;
         }
@@ -445,8 +545,11 @@ public class Tcc {
                 && getMembrosBanca().stream().allMatch(membro -> encerrou(membro.getId()));
     }
 
-    /** Média das notas da banca; só existe depois que todos encerraram. */
+    /** US21 — média aritmética das notas da banca; só existe depois que todos encerraram. */
     public Optional<BigDecimal> getMediaDaBanca() {
+        if (resultado != null) {
+            return Optional.of(resultado.getNotaFinal());
+        }
         if (!isAvaliacaoDaBancaConcluida()) {
             return Optional.empty();
         }
@@ -505,6 +608,14 @@ public class Tcc {
 
     public List<RegistroHistorico> getHistorico() {
         return Collections.unmodifiableList(historico);
+    }
+
+    public LocalDateTime getDataApresentacao() {
+        return dataApresentacao;
+    }
+
+    public Optional<ResultadoBanca> getResultado() {
+        return Optional.ofNullable(resultado);
     }
 
     public List<ConviteBanca> getConvites() {

@@ -26,6 +26,8 @@ import java.time.LocalDateTime;
 @Table(name = "convite_banca", uniqueConstraints = @UniqueConstraint(columnNames = {"tcc_id", "avaliador_id"}))
 public class ConviteBanca {
 
+    public static final int TAMANHO_MAXIMO_MOTIVO = 1000;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -52,6 +54,10 @@ public class ConviteBanca {
 
     private LocalDateTime dataResposta;
 
+    /** US17 — obrigatório na recusa; só o orientador e quem convidou consultam. */
+    @Column(length = TAMANHO_MAXIMO_MOTIVO)
+    private String motivoRecusa;
+
     protected ConviteBanca() {
     }
 
@@ -71,14 +77,23 @@ public class ConviteBanca {
         this.situacao = SituacaoConvite.PENDENTE;
         this.dataConvite = momento;
         this.dataResposta = null;
+        this.motivoRecusa = null;
     }
 
     void aceitar(LocalDateTime momento) {
         responder(SituacaoConvite.ACEITO, momento);
     }
 
-    void recusar(LocalDateTime momento) {
+    void recusar(String motivo, LocalDateTime momento) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new RegraNegocioException("Informe o motivo da recusa.");
+        }
+        String limpo = motivo.trim();
+        if (limpo.length() > TAMANHO_MAXIMO_MOTIVO) {
+            throw new RegraNegocioException("O motivo deve ter no máximo " + TAMANHO_MAXIMO_MOTIVO + " caracteres.");
+        }
         responder(SituacaoConvite.RECUSADO, momento);
+        this.motivoRecusa = limpo;
     }
 
     void cancelar(LocalDateTime momento) {
@@ -135,5 +150,9 @@ public class ConviteBanca {
 
     public LocalDateTime getDataResposta() {
         return dataResposta;
+    }
+
+    public String getMotivoRecusa() {
+        return motivoRecusa;
     }
 }

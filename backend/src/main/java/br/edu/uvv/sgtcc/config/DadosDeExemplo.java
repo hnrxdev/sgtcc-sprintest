@@ -130,7 +130,7 @@ public class DadosDeExemplo implements CommandLineRunner {
                 "Versão final com as correções da última revisão.", dia(-1, 18));
         // Sprint 7: Ricardo já aceitou o convite; o de Claudia aguarda resposta (US17)
         tccAna.convidarParaBanca(List.of(ricardo, claudia), jorge, dia(-1, 19));
-        tccAna.responderConvite(ricardo, true, dia(0, 8));
+        tccAna.responderConvite(ricardo, true, null, dia(-1, 20));
 
         // ---------------------------------------------------------------- TCC 3: já encaminhado à banca
         Tcc tccLucas = new Tcc("Chatbot com IA para Atendimento da Secretaria Acadêmica",
@@ -141,9 +141,10 @@ public class DadosDeExemplo implements CommandLineRunner {
         tccLucas.enviarVersaoFinalAoOrientador(pdf("monografia_final_lucas_ramos.pdf", "Monografia - Versão Final"),
                 null, dia(-6, 15));
         tccLucas.convidarParaBanca(List.of(ricardo, julia), jorge, dia(-8, 10));
-        tccLucas.responderConvite(ricardo, true, dia(-7, 9));
-        tccLucas.responderConvite(julia, true, dia(-7, 15));
-        tccLucas.encaminharVersaoFinalParaBanca("Defesa prevista para a próxima semana.", dia(-4, 10));
+        tccLucas.responderConvite(ricardo, true, null, dia(-7, 9));
+        tccLucas.responderConvite(julia, true, null, dia(-7, 15));
+        tccLucas.encaminharVersaoFinalParaBanca("Segue a versão final para leitura antes da defesa.", dia(-4, 10));
+        tccLucas.agendarApresentacao(dia(-1, 14), dia(-4, 11)); // já aconteceu: a avaliação está aberta (US19)
 
         // ---------------------------------------------------------------- TCC 4: início, com entrega atrasada
         Tcc tccRafael = new Tcc("Análise de Desempenho de Bancos de Dados NoSQL", hoje.minusDays(30), rafael, jorge);

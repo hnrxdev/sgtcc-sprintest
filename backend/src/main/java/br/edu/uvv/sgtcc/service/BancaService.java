@@ -8,11 +8,13 @@ import br.edu.uvv.sgtcc.domain.SituacaoConvite;
 import br.edu.uvv.sgtcc.domain.Tcc;
 import br.edu.uvv.sgtcc.domain.TipoEvento;
 import br.edu.uvv.sgtcc.domain.Usuario;
+import br.edu.uvv.sgtcc.dto.AgendamentoApresentacaoRequest;
 import br.edu.uvv.sgtcc.dto.AvaliacaoBancaRequest;
 import br.edu.uvv.sgtcc.dto.AvaliadorDTO;
 import br.edu.uvv.sgtcc.dto.BancaDTO;
 import br.edu.uvv.sgtcc.dto.ConviteBancaRequest;
 import br.edu.uvv.sgtcc.dto.RespostaConviteRequest;
+import br.edu.uvv.sgtcc.dto.ResultadoBancaRequest;
 import br.edu.uvv.sgtcc.exception.AcessoNegadoException;
 import br.edu.uvv.sgtcc.exception.RecursoNaoEncontradoException;
 import br.edu.uvv.sgtcc.repository.ConviteBancaRepository;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -35,13 +38,15 @@ import java.util.stream.Collectors;
  *   <li>US17: o avaliador aceita ou recusa o convite;</li>
  *   <li>US18: o avaliador que aceitou convida outros professores;</li>
  *   <li>US19: orientador e avaliadores registram nota e mensagem;</li>
- *   <li>US20: cada um encerra a sua avaliação.</li>
+ *   <li>US20: cada um encerra a sua avaliação;</li>
+ *   <li>US21: o orientador consulta a média e divulga o resultado ao aluno.</li>
  * </ul>
  * As regras ficam no agregado Tcc; aqui ficam as permissões, a transação e as notificações.
  */
 @Service
 public class BancaService {
 
+    private static final DateTimeFormatter DATA_HORA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
     private static final Set<SituacaoConvite> CONVITES_VISIVEIS_AO_AVALIADOR =
             Set.of(SituacaoConvite.PENDENTE, SituacaoConvite.ACEITO);
 
@@ -76,7 +81,7 @@ public class BancaService {
         if (!tcc.orientadoPor(usuarioId) && !tcc.membroDaBanca(usuarioId) && !convidado) {
             throw new AcessoNegadoException("Você não faz parte da banca deste TCC.");
         }
-        return BancaDTO.de(tcc, usuario);
+        return BancaDTO.de(tcc, usuario, agora());
     }
 
     /** Avaliadores que ainda podem ser convidados (sem convite pendente ou aceito). */
@@ -96,8 +101,9 @@ public class BancaService {
     @Transactional(readOnly = true)
     public List<BancaDTO> listarBancasDoAvaliador(Long usuarioId) {
         Usuario avaliador = usuarioService.exigirPerfil(usuarioId, Perfil.AVALIADOR);
+        LocalDateTime agora = agora();
         return tccRepository.listarBancasDoAvaliador(usuarioId, CONVITES_VISIVEIS_AO_AVALIADOR).stream()
-                .map(tcc -> BancaDTO.de(tcc, avaliador))
+                .map(tcc -> BancaDTO.de(tcc, avaliador, agora))
                 .toList();
     }
 
@@ -128,15 +134,15 @@ public class BancaService {
             notificacaoService.notificar(tcc.getOrientador(), quemConvida.getNome() + " convidou " + nomes
                     + " para a banca do TCC " + trabalho + ".", tcc.getId(), TipoEvento.BANCA_CONVITE_ENVIADO);
         }
-        return BancaDTO.de(tcc, quemConvida);
+        return BancaDTO.de(tcc, quemConvida, agora());
     }
 
     /** US16 — o orientador cancela um convite ainda não respondido. */
     @Transactional
     public BancaDTO cancelarConvite(Long conviteId, Long usuarioId) {
         Usuario usuario = usuarioService.exigirPerfil(usuarioId, Perfil.ORIENTADOR);
-        ConviteBanca convite = buscarConvite(conviteId);
-        Tcc tcc = buscarParaAlteracao(convite.getTcc().getId());
+        Tcc tcc = buscarTccDoConvite(conviteId);
+        ConviteBanca convite = buscarConvite(tcc, conviteId);
         if (!tcc.orientadoPor(usuarioId)) {
             throw new AcessoNegadoException("Somente o orientador atual pode cancelar convites da banca.");
         }
@@ -146,7 +152,7 @@ public class BancaService {
 
         notificacaoService.notificar(convite.getAvaliador(), "O convite para a banca do TCC " + trabalho(tcc)
                 + " foi cancelado pelo orientador.", tcc.getId(), TipoEvento.BANCA_CONVITE_CANCELADO);
-        return BancaDTO.de(tcc, usuario);
+        return BancaDTO.de(tcc, usuario, agora());
     }
 
     // ------------------------------------------------------------------ US17: responder
@@ -154,25 +160,53 @@ public class BancaService {
     @Transactional
     public BancaDTO responderConvite(Long conviteId, Long usuarioId, RespostaConviteRequest request) {
         Usuario usuario = usuarioService.exigirPerfil(usuarioId, Perfil.AVALIADOR);
-        ConviteBanca convite = buscarConvite(conviteId);
+        Tcc tcc = buscarTccDoConvite(conviteId);
+        ConviteBanca convite = buscarConvite(tcc, conviteId);
         if (!convite.doAvaliador(usuarioId) || !(usuario instanceof ProfessorAvaliador avaliador)) {
             throw new AcessoNegadoException("Este convite não foi feito para você.");
         }
-        Tcc tcc = buscarParaAlteracao(convite.getTcc().getId());
         boolean aceitar = request.aceitar();
 
-        tcc.responderConvite(avaliador, aceitar, agora());
+        tcc.responderConvite(avaliador, aceitar, request.motivo(), agora());
         tccRepository.flush();
 
         TipoEvento tipo = aceitar ? TipoEvento.BANCA_CONVITE_ACEITO : TipoEvento.BANCA_CONVITE_RECUSADO;
         String mensagem = avaliador.getNome() + (aceitar ? " aceitou" : " recusou") + " o convite para a banca do TCC "
-                + trabalho(tcc) + ".";
+                + trabalho(tcc) + (aceitar ? "." : ". Veja o motivo na banca.");
         notificacaoService.notificar(tcc.getOrientador(), mensagem, tcc.getId(), tipo);
         Usuario quemConvidou = convite.getConvidadoPor();
         if (!tcc.orientadoPor(quemConvidou.getId())) {
             notificacaoService.notificar(quemConvidou, mensagem, tcc.getId(), tipo);
         }
-        return BancaDTO.de(tcc, avaliador);
+        return BancaDTO.de(tcc, avaliador, agora());
+    }
+
+    // ------------------------------------------------------------------ US19: agendar a apresentação
+
+    /** O orientador agenda (ou reagenda) a apresentação; a avaliação abre sozinha nesse horário. */
+    @Transactional
+    public BancaDTO agendarApresentacao(Long tccId, Long usuarioId, AgendamentoApresentacaoRequest request) {
+        Usuario orientador = usuarioService.exigirPerfil(usuarioId, Perfil.ORIENTADOR);
+        Tcc tcc = buscarParaAlteracao(tccId);
+        if (!tcc.orientadoPor(usuarioId)) {
+            throw new AcessoNegadoException("Somente o orientador atual pode agendar a apresentação.");
+        }
+
+        LocalDateTime anterior = tcc.getDataApresentacao();
+        tcc.agendarApresentacao(request.dataHora(), agora());
+        tccRepository.flush();
+
+        if (!tcc.getDataApresentacao().equals(anterior)) {
+            String mensagem = "A apresentação do TCC " + trabalho(tcc) + " foi " + (anterior == null ? "" : "re")
+                    + "agendada para " + tcc.getDataApresentacao().format(DATA_HORA_BR) + ".";
+            notificacaoService.notificar(tcc.getAluno(), mensagem + " Veja em Versão final e banca.", tccId,
+                    TipoEvento.APRESENTACAO_AGENDADA);
+            for (ProfessorAvaliador membro : tcc.getMembrosBanca()) {
+                notificacaoService.notificar(membro, mensagem + " A avaliação abre nesse horário.", tccId,
+                        TipoEvento.APRESENTACAO_AGENDADA);
+            }
+        }
+        return BancaDTO.de(tcc, orientador, agora());
     }
 
     // ------------------------------------------------------------------ US19 / US20: avaliar
@@ -185,7 +219,7 @@ public class BancaService {
 
         tcc.registrarAvaliacao(membro, request.nota(), request.mensagem(), agora());
         tccRepository.flush();
-        return BancaDTO.de(tcc, membro);
+        return BancaDTO.de(tcc, membro, agora());
     }
 
     @Transactional
@@ -205,9 +239,33 @@ public class BancaService {
         }
         tcc.getMediaDaBanca().ifPresent(media -> notificacaoService.notificar(tcc.getOrientador(),
                 "Todos os membros da banca encerraram a avaliação do TCC " + trabalho + ". Média: "
-                        + Tcc.formatarNota(media) + ". Você já pode concluir o TCC.",
+                        + Tcc.formatarNota(media) + ". Escreva a mensagem final e divulgue o resultado ao aluno.",
                 tcc.getId(), TipoEvento.AVALIACAO_ENCERRADA));
-        return BancaDTO.de(tcc, membro);
+        return BancaDTO.de(tcc, membro, agora());
+    }
+
+    // ------------------------------------------------------------------ US21: divulgar o resultado
+
+    /** O aluno recebe só a nota final e a mensagem do orientador, nunca as avaliações individuais. */
+    @Transactional
+    public BancaDTO divulgarResultado(Long tccId, Long usuarioId, ResultadoBancaRequest request) {
+        Usuario orientador = usuarioService.exigirPerfil(usuarioId, Perfil.ORIENTADOR);
+        Tcc tcc = buscarParaAlteracao(tccId);
+        if (!tcc.orientadoPor(usuarioId)) {
+            throw new AcessoNegadoException("Somente o orientador atual pode divulgar o resultado da banca.");
+        }
+
+        List<ProfessorAvaliador> cancelados = tcc.divulgarResultado(request.mensagem(), agora());
+        tccRepository.flush();
+
+        notificacaoService.notificar(tcc.getAluno(), "O resultado da banca do seu TCC foi divulgado. Nota final: "
+                + Tcc.formatarNota(tcc.getMediaDaBanca().orElseThrow())
+                + ". Leia a mensagem do orientador em Versão final e banca.", tccId, TipoEvento.RESULTADO_DIVULGADO);
+        for (ProfessorAvaliador cancelado : cancelados) {
+            notificacaoService.notificar(cancelado, "O convite para a banca do TCC " + trabalho(tcc)
+                    + " foi cancelado porque a avaliação já terminou.", tccId, TipoEvento.BANCA_CONVITE_CANCELADO);
+        }
+        return BancaDTO.de(tcc, orientador, agora());
     }
 
     // ------------------------------------------------------------------ auxiliares
@@ -226,8 +284,14 @@ public class BancaService {
         }
     }
 
-    private ConviteBanca buscarConvite(Long conviteId) {
-        return conviteRepository.findById(conviteId)
+    /** Bloqueia o TCC antes de ler o convite: duas respostas simultâneas são processadas em sequência. */
+    private Tcc buscarTccDoConvite(Long conviteId) {
+        return buscarParaAlteracao(conviteRepository.buscarTccId(conviteId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Convite não encontrado.")));
+    }
+
+    private static ConviteBanca buscarConvite(Tcc tcc, Long conviteId) {
+        return tcc.getConvites().stream().filter(c -> c.getId().equals(conviteId)).findFirst()
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Convite não encontrado."));
     }
 

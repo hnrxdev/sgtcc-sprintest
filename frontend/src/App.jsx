@@ -8,6 +8,7 @@ import HistoricoAluno from './pages/aluno/Historico.jsx'
 import VersaoFinalAluno from './pages/aluno/VersaoFinal.jsx'
 import Orientandos from './pages/professor/Orientandos.jsx'
 import TccProfessor from './pages/professor/TccProfessor.jsx'
+import GerenciarBancas from './pages/professor/GerenciarBancas.jsx'
 import Bancas from './pages/avaliador/Bancas.jsx'
 
 /** Só deixa entrar quem está logado e tem o perfil da rota. */
@@ -33,6 +34,7 @@ export default function App() {
       <Route path="/aluno/versao-final" element={<Protegida perfil="ALUNO"><VersaoFinalAluno /></Protegida>} />
 
       <Route path="/professor" element={<Protegida perfil="ORIENTADOR"><Orientandos /></Protegida>} />
+      <Route path="/bancas" element={<Protegida perfil="ORIENTADOR"><GerenciarBancas /></Protegida>} />
       <Route path="/professor/tcc/:tccId" element={<Protegida perfil="ORIENTADOR"><TccProfessor /></Protegida>} />
 
       <Route path="/avaliador" element={<Protegida perfil="AVALIADOR"><Bancas /></Protegida>} />

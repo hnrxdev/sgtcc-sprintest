@@ -12,6 +12,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
@@ -151,6 +154,12 @@ class FluxoSprint5Test {
                         .content("{}"))
                 .andExpect(status().isOk());
 
+        mvc.perform(put("/api/tccs/{id}/banca/apresentacao", tccId)
+                        .header(USUARIO, professor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dataHora\": \"" + minutoAtual() + "\"}"))
+                .andExpect(status().isOk());
+
         // sem as avaliações encerradas, não conclui
         mvc.perform(editar(tccId, professor, "Tema para concluir", "CONCLUIDO", "Aprovado pela banca"))
                 .andExpect(status().isUnprocessableEntity());
@@ -172,6 +181,16 @@ class FluxoSprint5Test {
     }
 
     // ---------------------------------------------------------------- auxiliares
+
+    /** O agendamento vale por minuto: perto da virada, espera o próximo para o horário não ficar no passado. */
+    private static LocalDateTime minutoAtual() throws InterruptedException {
+        LocalDateTime agora = LocalDateTime.now(ZoneId.of("America/Sao_Paulo"));
+        if (agora.getSecond() >= 57) {
+            Thread.sleep((61 - agora.getSecond()) * 1000L);
+            agora = LocalDateTime.now(ZoneId.of("America/Sao_Paulo"));
+        }
+        return agora.truncatedTo(ChronoUnit.MINUTES);
+    }
 
     private RequestBuilder cadastrarTcc(long professor, long aluno, String tema, String dataInicio) {
         return post("/api/tccs")

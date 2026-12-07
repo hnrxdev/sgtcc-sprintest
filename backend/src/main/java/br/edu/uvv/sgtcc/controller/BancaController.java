@@ -1,10 +1,12 @@
 package br.edu.uvv.sgtcc.controller;
 
+import br.edu.uvv.sgtcc.dto.AgendamentoApresentacaoRequest;
 import br.edu.uvv.sgtcc.dto.AvaliacaoBancaRequest;
 import br.edu.uvv.sgtcc.dto.AvaliadorDTO;
 import br.edu.uvv.sgtcc.dto.BancaDTO;
 import br.edu.uvv.sgtcc.dto.ConviteBancaRequest;
 import br.edu.uvv.sgtcc.dto.RespostaConviteRequest;
+import br.edu.uvv.sgtcc.dto.ResultadoBancaRequest;
 import br.edu.uvv.sgtcc.service.BancaService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Sprint 7 — banca avaliadora: convites (US16 a US18) e avaliação (US19 e US20). */
+/** Sprint 7 — banca avaliadora: convites (US16 a US18), avaliação (US19 e US20) e resultado (US21). */
 @RestController
 public class BancaController {
 
@@ -50,11 +52,25 @@ public class BancaController {
         return bancaService.cancelarConvite(conviteId, usuarioId);
     }
 
-    /** US17 — o avaliador aceita ou recusa o convite. */
+    /** US17 — o avaliador aceita ou recusa o convite (a recusa exige o motivo). */
     @PostMapping("/api/convites-banca/{conviteId}/resposta")
     public BancaDTO responder(@PathVariable Long conviteId, @RequestHeader(Cabecalhos.USUARIO) Long usuarioId,
                               @Valid @RequestBody RespostaConviteRequest request) {
         return bancaService.responderConvite(conviteId, usuarioId, request);
+    }
+
+    /** US19 — agenda a apresentação; a avaliação da banca abre nesse horário. */
+    @PutMapping("/api/tccs/{tccId}/banca/apresentacao")
+    public BancaDTO agendar(@PathVariable Long tccId, @RequestHeader(Cabecalhos.USUARIO) Long usuarioId,
+                            @Valid @RequestBody AgendamentoApresentacaoRequest request) {
+        return bancaService.agendarApresentacao(tccId, usuarioId, request);
+    }
+
+    /** US21 — divulga ao aluno a nota final e a mensagem do orientador. */
+    @PostMapping("/api/tccs/{tccId}/banca/resultado")
+    public BancaDTO divulgar(@PathVariable Long tccId, @RequestHeader(Cabecalhos.USUARIO) Long usuarioId,
+                             @Valid @RequestBody ResultadoBancaRequest request) {
+        return bancaService.divulgarResultado(tccId, usuarioId, request);
     }
 
     /** US19 — registra ou corrige a nota e a mensagem do usuário logado. */

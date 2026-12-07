@@ -29,12 +29,13 @@ function Convite({ banca, aoResponder }) {
   const toast = useToast()
   const [enviando, setEnviando] = useState(false)
   const [recusando, setRecusando] = useState(false)
+  const [motivo, setMotivo] = useState('')
   const convite = banca.meuConvite
 
   async function responder(aceitar) {
     setEnviando(true)
     try {
-      const atualizada = await api.post(`/convites-banca/${convite.id}/resposta`, { aceitar })
+      const atualizada = await api.post(`/convites-banca/${convite.id}/resposta`, { aceitar, motivo: aceitar ? null : motivo.trim() })
       setRecusando(false)
       aoResponder(atualizada)
       toast(aceitar ? 'Convite aceito. Você agora faz parte da banca.' : 'Convite recusado. O orientador foi avisado.')
@@ -70,11 +71,16 @@ function Convite({ banca, aoResponder }) {
           rodape={
             <>
               <button className="btn btn--fantasma" onClick={() => setRecusando(false)} disabled={enviando}>Voltar</button>
-              <button className="btn btn--perigo" onClick={() => responder(false)} disabled={enviando}>Recusar convite</button>
+              <button className="btn btn--perigo" onClick={() => responder(false)} disabled={!motivo.trim() || enviando}>Recusar convite</button>
             </>
           }
         >
           <p>O orientador <strong>{banca.orientador}</strong> será avisado de que você não pode participar da banca de <strong>{banca.aluno}</strong>.</p>
+          <label className="campo">
+            <span className="campo__rotulo">Motivo da recusa (obrigatório)</span>
+            <textarea className="entrada" value={motivo} maxLength={1000} onChange={(e) => setMotivo(e.target.value)}
+              placeholder="O orientador e quem convidou você vão ler o motivo" disabled={enviando} required />
+          </label>
         </Modal>
       )}
     </section>
@@ -131,7 +137,7 @@ export default function Bancas() {
   if (lista.carregando && !lista.dados) return <Layout titulo="Bancas"><Carregando /></Layout>
   if (lista.erro) return <Layout titulo="Bancas"><ErroCarregamento erro={lista.erro} aoTentarDeNovo={lista.recarregar} /></Layout>
 
-  const convites = lista.dados.filter((b) => b.meuPapel === 'CONVIDADO')
+  const convites = lista.dados.filter((b) => b.meuPapel === 'CONVIDADO' && b.situacaoTcc === 'EM_ANDAMENTO')
   const bancas = lista.dados.filter((b) => b.meuPapel === 'MEMBRO')
 
   return (

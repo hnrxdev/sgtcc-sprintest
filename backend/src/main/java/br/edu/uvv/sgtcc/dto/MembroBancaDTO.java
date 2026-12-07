@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
  * Um membro da banca e o andamento da avaliação dele.
  * papel: ORIENTADOR ou AVALIADOR.
  * situacaoAvaliacao: AGUARDANDO (sem nota), REGISTRADA (nota salva, ainda aberta) ou ENCERRADA.
- * A nota e a mensagem só aparecem para o próprio membro e, depois de encerradas, para o orientador.
+ * A nota e a mensagem só aparecem para o próprio membro e para o orientador (US19).
  */
 public record MembroBancaDTO(
         Long id,

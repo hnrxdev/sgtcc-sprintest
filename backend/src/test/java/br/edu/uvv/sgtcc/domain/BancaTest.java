@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Sprint 7 — regras da banca: convites (US16 a US18) e avaliação (US19 e US20). */
+/** Sprint 7 — regras da banca: convites (US16 a US18), avaliação (US19 e US20) e resultado (US21). */
 class BancaTest {
 
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 30, 10, 0);
@@ -40,13 +40,20 @@ class BancaTest {
         return tcc.getHistorico().get(tcc.getHistorico().size() - 1).getTipoEvento();
     }
 
+    /** Banca formada, versão final encaminhada e apresentação marcada para AGORA (avaliação aberta). */
     private void encaminharComBanca(ProfessorAvaliador... membros) {
         tcc.enviarVersaoFinalAoOrientador(new ArquivoArmazenado("final.pdf", "f.pdf", "application/pdf", 1), null, AGORA);
         tcc.convidarParaBanca(List.of(membros), orientador, AGORA);
         for (ProfessorAvaliador membro : membros) {
-            tcc.responderConvite(membro, true, AGORA);
+            tcc.responderConvite(membro, true, null, AGORA);
         }
         tcc.encaminharVersaoFinalParaBanca(null, AGORA);
+        tcc.agendarApresentacao(AGORA, AGORA);
+    }
+
+    private void avaliarEEncerrar(Usuario membro, String nota) {
+        tcc.registrarAvaliacao(membro, new BigDecimal(nota), "Comentário reservado de " + membro.getNome(), AGORA);
+        tcc.encerrarAvaliacao(membro, AGORA);
     }
 
     // ---------------------------------------------------------------- US16: convidar
@@ -96,7 +103,7 @@ class BancaTest {
     @Test
     void avaliadorAceitaEPassaACompor() {
         tcc.convidarParaBanca(List.of(ricardo), orientador, AGORA);
-        tcc.responderConvite(ricardo, true, AGORA.plusHours(1));
+        tcc.responderConvite(ricardo, true, null, AGORA.plusHours(1));
 
         assertTrue(tcc.membroDaBanca(ricardo.getId()));
         assertEquals(List.of(ricardo), tcc.getMembrosBanca());
@@ -107,18 +114,26 @@ class BancaTest {
     @Test
     void avaliadorRecusaENaoComposeABanca() {
         tcc.convidarParaBanca(List.of(ricardo), orientador, AGORA);
-        tcc.responderConvite(ricardo, false, AGORA);
+        assertThrows(RegraNegocioException.class, () -> tcc.responderConvite(ricardo, false, null, AGORA));
+        assertThrows(RegraNegocioException.class, () -> tcc.responderConvite(ricardo, false, "  ", AGORA));
+        assertTrue(tcc.conviteDe(ricardo.getId()).orElseThrow().isPendente()); // sem motivo, nada muda
 
+        tcc.responderConvite(ricardo, false, " Estarei em viagem ", AGORA);
+
+        ConviteBanca convite = tcc.conviteDe(ricardo.getId()).orElseThrow();
+        assertEquals("Estarei em viagem", convite.getMotivoRecusa());
+        assertEquals(AGORA, convite.getDataResposta());
+        assertTrue(tcc.getHistorico().stream().noneMatch(r -> r.getDescricao().contains("viagem"))); // o aluno lê o histórico
         assertFalse(tcc.membroDaBanca(ricardo.getId()));
         assertEquals(TipoEvento.BANCA_CONVITE_RECUSADO, ultimoEvento());
         // não pode responder de novo nem cancelar depois da resposta
-        assertThrows(RegraNegocioException.class, () -> tcc.responderConvite(ricardo, true, AGORA));
+        assertThrows(RegraNegocioException.class, () -> tcc.responderConvite(ricardo, true, null, AGORA));
         assertThrows(RegraNegocioException.class, () -> tcc.cancelarConvite(ricardo.getId(), AGORA));
     }
 
     @Test
     void naoRespondeSemConvite() {
-        assertThrows(RegraNegocioException.class, () -> tcc.responderConvite(julia, true, AGORA));
+        assertThrows(RegraNegocioException.class, () -> tcc.responderConvite(julia, true, null, AGORA));
     }
 
     @Test
@@ -126,7 +141,7 @@ class BancaTest {
         encaminharComBanca(ricardo);
         tcc.convidarParaBanca(List.of(julia), orientador, AGORA);
 
-        tcc.responderConvite(julia, true, AGORA);
+        tcc.responderConvite(julia, true, null, AGORA);
 
         assertTrue(tcc.avaliadoPor(julia.getId()));
         assertEquals(2, tcc.getVersaoFinal().getAvaliadores().size());
@@ -137,7 +152,7 @@ class BancaTest {
     @Test
     void avaliadorQueAceitouConvidaOutroProfessor() {
         tcc.convidarParaBanca(List.of(ricardo), orientador, AGORA);
-        tcc.responderConvite(ricardo, true, AGORA);
+        tcc.responderConvite(ricardo, true, null, AGORA);
 
         tcc.convidarParaBanca(List.of(claudia), ricardo, AGORA);
 
@@ -179,18 +194,56 @@ class BancaTest {
     void soAvaliaQuemEstaNaBancaDepoisDoEncaminhamento() {
         tcc.enviarVersaoFinalAoOrientador(new ArquivoArmazenado("final.pdf", "f.pdf", "application/pdf", 1), null, AGORA);
         tcc.convidarParaBanca(List.of(ricardo, julia), orientador, AGORA);
-        tcc.responderConvite(ricardo, true, AGORA);
+        tcc.responderConvite(ricardo, true, null, AGORA);
 
         // antes do encaminhamento
         assertThrows(RegraNegocioException.class, () -> tcc.registrarAvaliacao(ricardo, BigDecimal.TEN, "Ok", AGORA));
 
         tcc.encaminharVersaoFinalParaBanca(null, AGORA);
+        tcc.agendarApresentacao(AGORA, AGORA);
         // convite pendente e quem não foi convidado não avaliam
         assertThrows(RegraNegocioException.class, () -> tcc.registrarAvaliacao(julia, BigDecimal.TEN, "Ok", AGORA));
         assertThrows(RegraNegocioException.class, () -> tcc.registrarAvaliacao(claudia, BigDecimal.TEN, "Ok", AGORA));
         // o orientador avalia
         tcc.registrarAvaliacao(orientador, BigDecimal.TEN, "Excelente", AGORA);
         assertTrue(tcc.avaliacaoDe(orientador.getId()).isPresent());
+    }
+
+    @Test
+    void avaliacaoAbreSozinhaNoHorarioDaApresentacao() {
+        encaminharComBanca(ricardo);
+        LocalDateTime defesa = AGORA.plusDays(2);
+        tcc.agendarApresentacao(defesa, AGORA); // ninguém avaliou: pode reagendar
+
+        assertFalse(tcc.isAvaliacaoAberta(defesa.minusSeconds(1)));
+        assertThrows(RegraNegocioException.class,
+                () -> tcc.registrarAvaliacao(ricardo, BigDecimal.TEN, "Cedo demais", defesa.minusSeconds(1)));
+        assertThrows(RegraNegocioException.class,
+                () -> tcc.registrarAvaliacao(orientador, BigDecimal.TEN, "Cedo demais", defesa.minusSeconds(1)));
+
+        assertTrue(tcc.isAvaliacaoAberta(defesa));
+        tcc.registrarAvaliacao(ricardo, BigDecimal.TEN, "Na hora", defesa);
+        // com a avaliação em curso, a data não muda mais
+        assertThrows(RegraNegocioException.class, () -> tcc.agendarApresentacao(defesa.plusDays(1), defesa));
+    }
+
+    @Test
+    void agendamentoExigeEncaminhamentoEDataFutura() {
+        assertThrows(RegraNegocioException.class, () -> tcc.agendarApresentacao(AGORA.plusDays(1), AGORA));
+
+        tcc.enviarVersaoFinalAoOrientador(new ArquivoArmazenado("final.pdf", "f.pdf", "application/pdf", 1), null, AGORA);
+        tcc.convidarParaBanca(List.of(ricardo), orientador, AGORA);
+        tcc.responderConvite(ricardo, true, null, AGORA);
+        tcc.encaminharVersaoFinalParaBanca(null, AGORA);
+
+        // sem agendamento, a avaliação não abre
+        assertThrows(RegraNegocioException.class, () -> tcc.registrarAvaliacao(ricardo, BigDecimal.TEN, "Ok", AGORA));
+        assertThrows(RegraNegocioException.class, () -> tcc.agendarApresentacao(null, AGORA));
+        assertThrows(RegraNegocioException.class, () -> tcc.agendarApresentacao(AGORA.minusMinutes(1), AGORA));
+
+        tcc.agendarApresentacao(AGORA.plusDays(1), AGORA);
+        assertEquals(AGORA.plusDays(1), tcc.getDataApresentacao());
+        assertEquals(TipoEvento.APRESENTACAO_AGENDADA, ultimoEvento());
     }
 
     // ---------------------------------------------------------------- US20: encerrar
@@ -208,6 +261,7 @@ class BancaTest {
         assertTrue(avaliacao.isEncerrada());
         assertEquals(AGORA.plusHours(1), avaliacao.getDataEncerramento());
         assertEquals(TipoEvento.AVALIACAO_ENCERRADA, ultimoEvento());
+        assertTrue(tcc.getHistorico().stream().noneMatch(r -> r.getDescricao().contains("7,5"))); // o aluno lê o histórico
         assertThrows(RegraNegocioException.class,
                 () -> tcc.registrarAvaliacao(ricardo, BigDecimal.TEN, "Mudei de ideia", AGORA));
         assertThrows(RegraNegocioException.class, () -> tcc.encerrarAvaliacao(ricardo, AGORA));
@@ -233,6 +287,55 @@ class BancaTest {
         assertEquals(new BigDecimal("8.50"), tcc.getMediaDaBanca().orElseThrow());
         tcc.alterarSituacao(SituacaoTcc.CONCLUIDO, "Aprovado", AGORA);
         assertEquals(SituacaoTcc.CONCLUIDO, tcc.getSituacao());
+    }
+
+    // ---------------------------------------------------------------- US21: resultado
+
+    @Test
+    void orientadorDivulgaMediaEMensagemDepoisQueTodosEncerram() {
+        encaminharComBanca(ricardo, julia);
+        avaliarEEncerrar(orientador, "9.5");
+        avaliarEEncerrar(ricardo, "8");
+        assertThrows(RegraNegocioException.class, () -> tcc.divulgarResultado("Parabéns", AGORA)); // falta a Julia
+        avaliarEEncerrar(julia, "9");
+        assertThrows(RegraNegocioException.class, () -> tcc.divulgarResultado(" ", AGORA));
+        assertThrows(RegraNegocioException.class, () -> tcc.divulgarResultado("x".repeat(1501), AGORA));
+        assertTrue(tcc.getResultado().isEmpty());
+
+        tcc.divulgarResultado("  Parabéns pelo trabalho!  ", AGORA.plusHours(1));
+
+        ResultadoBanca resultado = tcc.getResultado().orElseThrow();
+        assertEquals(new BigDecimal("8.83"), resultado.getNotaFinal());
+        assertEquals("Parabéns pelo trabalho!", resultado.getMensagemFinal());
+        assertEquals(AGORA.plusHours(1), resultado.getDataDivulgacao());
+        RegistroHistorico registro = tcc.getHistorico().get(tcc.getHistorico().size() - 1);
+        assertEquals(TipoEvento.RESULTADO_DIVULGADO, registro.getTipoEvento());
+        assertTrue(registro.getDescricao().contains("8,83") && registro.getDescricao().contains("Parabéns pelo trabalho!"));
+        assertTrue(tcc.getHistorico().stream().noneMatch(r -> r.getDescricao().contains("reservado")));
+        assertThrows(RegraNegocioException.class, () -> tcc.divulgarResultado("De novo", AGORA));
+    }
+
+    @Test
+    void divulgarEncerraABancaEOResultadoNaoMudaMais() {
+        encaminharComBanca(ricardo);
+        tcc.convidarParaBanca(List.of(julia), orientador, AGORA); // não respondeu
+        avaliarEEncerrar(orientador, "9");
+        avaliarEEncerrar(ricardo, "8");
+
+        assertEquals(List.of(julia), tcc.divulgarResultado("Aprovado", AGORA));
+
+        assertEquals(SituacaoConvite.CANCELADO, tcc.conviteDe(julia.getId()).orElseThrow().getSituacao());
+        assertThrows(RegraNegocioException.class, () -> tcc.convidarParaBanca(List.of(claudia), orientador, AGORA));
+        tcc.transferirOrientacao(comId(new ProfessorOrientador("Nova", "nova@uvv.br", "9", "hash"), 9), "Licença", AGORA);
+        assertTrue(tcc.isAvaliacaoDaBancaConcluida());
+        assertEquals(new BigDecimal("8.50"), tcc.getMediaDaBanca().orElseThrow());
+    }
+
+    @Test
+    void notaFormatadaComUmaOuDuasCasas() {
+        assertEquals("10,0", Tcc.formatarNota(BigDecimal.TEN));
+        assertEquals("8,5", Tcc.formatarNota(new BigDecimal("8.50")));
+        assertEquals("8,83", Tcc.formatarNota(new BigDecimal("8.83")));
     }
 
     @Test

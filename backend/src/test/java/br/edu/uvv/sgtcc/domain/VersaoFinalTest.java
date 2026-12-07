@@ -37,7 +37,7 @@ class VersaoFinalTest {
     /** Sprint 7: a banca é formada por convite aceito. */
     private void montarBanca() {
         tcc.convidarParaBanca(List.of(avaliador), orientador, AGORA);
-        tcc.responderConvite(avaliador, true, AGORA);
+        tcc.responderConvite(avaliador, true, null, AGORA);
     }
 
     @Test

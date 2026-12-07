@@ -104,8 +104,9 @@ class GestaoTccTest {
         tcc.enviarVersaoFinalAoOrientador(new ArquivoArmazenado("final.pdf", "f.pdf", "application/pdf", 1), null, AGORA);
         ProfessorAvaliador avaliador = comId(new ProfessorAvaliador("Avaliador", "av@uvv.br", "3", "hash", "UVV"), 3);
         tcc.convidarParaBanca(List.of(avaliador), orientador, AGORA);
-        tcc.responderConvite(avaliador, true, AGORA);
+        tcc.responderConvite(avaliador, true, null, AGORA);
         tcc.encaminharVersaoFinalParaBanca(null, AGORA);
+        tcc.agendarApresentacao(AGORA, AGORA);
 
         // Sprint 7: ainda falta a avaliação da banca
         assertThrows(RegraNegocioException.class, () -> tcc.alterarSituacao(SituacaoTcc.CONCLUIDO, null, AGORA));
