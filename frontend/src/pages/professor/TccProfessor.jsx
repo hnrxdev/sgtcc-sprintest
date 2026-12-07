@@ -23,7 +23,7 @@ import TransferirOrientacaoModal from './TransferirOrientacaoModal.jsx'
  * US14 — Professor encaminha a versão final do aluno para a banca de avaliadores.
  * Sprint 7: a banca é formada pelos avaliadores que aceitaram o convite (US16 a US18).
  */
-function EncaminharBanca({ tcc, banca, aoEncaminhar }) {
+export function EncaminharBanca({ tcc, banca, aoEncaminhar }) {
   const toast = useToast()
   const [observacoes, setObservacoes] = useState('')
   const [confirmando, setConfirmando] = useState(false)

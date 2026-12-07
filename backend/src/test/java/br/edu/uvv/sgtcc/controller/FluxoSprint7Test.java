@@ -13,8 +13,12 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
@@ -22,11 +26,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Teste de integração da Sprint 7: composição da banca (US16 a US18) e avaliação (US19 e US20).
+ * Teste de integração da Sprint 7: composição da banca (US16 a US18), avaliação (US19 e US20) e resultado (US21).
  * Cria um aluno e um TCC novos, então só depende dos professores e avaliadores de exemplo.
  */
 @SpringBootTest
@@ -46,7 +51,8 @@ class FluxoSprint7Test {
         long ricardo = login("aval001");
         long julia = login("aval002");
         long claudia = login("aval003");
-        long tccId = tccComVersaoFinal(jorge, "2025070001");
+        long aluno = cadastrarAluno("2025070001");
+        long tccId = tccComVersaoFinal(jorge, aluno);
 
         // ---------------------------------------------------------- US16: o orientador convida
         mvc.perform(get("/api/tccs/{id}/banca/avaliadores-disponiveis", tccId).header(USUARIO, jorge))
@@ -72,11 +78,23 @@ class FluxoSprint7Test {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.meuPapel").value("MEMBRO"))
                 .andExpect(jsonPath("$.podeConvidar").value(true));
+        mvc.perform(post("/api/convites-banca/{id}/resposta", conviteJulia)
+                        .header(USUARIO, julia)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"aceitar\": false}"))
+                .andExpect(status().isUnprocessableEntity()); // recusar exige o motivo
         responder(conviteJulia, julia, false)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.meuConvite.situacao").value("RECUSADO"));
         responder(conviteJulia, julia, true).andExpect(status().isUnprocessableEntity());
         mvc.perform(get("/api/tccs/{id}/banca", tccId).header(USUARIO, julia)).andExpect(status().isForbidden());
+
+        // o orientador vê a resposta e o motivo; o colega de banca, que não fez o convite, só a situação
+        mvc.perform(get("/api/tccs/{id}/banca", tccId).header(USUARIO, jorge))
+                .andExpect(jsonPath("$.convites[?(@.avaliador.id == " + julia + ")].motivoRecusa", hasItem("Estarei em viagem")))
+                .andExpect(jsonPath("$.convites[?(@.avaliador.id == " + julia + ")].dataResposta", not(hasItem((Object) null))));
+        mvc.perform(get("/api/tccs/{id}/banca", tccId).header(USUARIO, ricardo))
+                .andExpect(jsonPath("$.convites[?(@.avaliador.id == " + julia + ")].motivoRecusa", hasItem((Object) null)));
 
         // ---------------------------------------------------------- US18: o membro convida outro professor
         convidar(tccId, julia, claudia).andExpect(status().isForbidden()); // recusou: não convida
@@ -96,12 +114,30 @@ class FluxoSprint7Test {
 
         // ---------------------------------------------------------- encaminhamento à banca (US14)
         avaliar(tccId, ricardo, "8.5", "Antes do encaminhamento").andExpect(status().isUnprocessableEntity());
+        agendar(tccId, jorge, agora().plusDays(1)).andExpect(status().isUnprocessableEntity()); // falta encaminhar
         mvc.perform(post("/api/tccs/{id}/versao-final/encaminhamento", tccId)
                         .header(USUARIO, jorge)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"observacoes\": \"Defesa na sexta\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.avaliadores.length()").value(2));
+
+        // ---------------------------------------------------------- US19: a avaliação abre no horário agendado
+        avaliar(tccId, ricardo, "8.5", "Sem agendamento").andExpect(status().isUnprocessableEntity());
+        agendar(tccId, ricardo, agora().plusDays(1)).andExpect(status().isForbidden());
+        agendar(tccId, marina, agora().plusDays(1)).andExpect(status().isForbidden());
+        agendar(tccId, jorge, agora().minusDays(1)).andExpect(status().isUnprocessableEntity());
+        agendar(tccId, jorge, agora().plusDays(1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.podeAvaliar").value(false))
+                .andExpect(jsonPath("$.segundosParaAvaliacao").isNumber());
+        avaliar(tccId, ricardo, "8.5", "Antes da hora").andExpect(status().isUnprocessableEntity());
+        avaliar(tccId, jorge, "8.5", "Antes da hora").andExpect(status().isUnprocessableEntity());
+        agendar(tccId, jorge, minutoAtual())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.podeAvaliar").value(true));
+        mvc.perform(get("/api/notificacoes").header(USUARIO, aluno))
+                .andExpect(jsonPath("$.itens[*].tipoEvento", hasItem("APRESENTACAO_AGENDADA")));
 
         // ---------------------------------------------------------- US19: registrar nota e mensagem
         avaliar(tccId, ricardo, "11", "Nota inválida").andExpect(status().isBadRequest());
@@ -111,10 +147,14 @@ class FluxoSprint7Test {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.minhaAvaliacao.nota").value(8.5))
                 .andExpect(jsonPath("$.minhaAvaliacao.encerrada").value(false));
-        // antes do encerramento, o orientador vê só a situação
+        agendar(tccId, jorge, agora().plusDays(2)).andExpect(status().isUnprocessableEntity()); // já começou
+        // o orientador consulta a avaliação salva; o colega de banca vê só a situação
         mvc.perform(get("/api/tccs/{id}/banca", tccId).header(USUARIO, jorge))
                 .andExpect(jsonPath("$.membros[?(@.id == " + ricardo + ")].situacaoAvaliacao", hasItem("REGISTRADA")))
-                .andExpect(jsonPath("$.membros[?(@.id == " + ricardo + ")].nota", hasItem((Object) null)));
+                .andExpect(jsonPath("$.membros[?(@.id == " + ricardo + ")].nota", hasItem(8.5)));
+        mvc.perform(get("/api/tccs/{id}/banca", tccId).header(USUARIO, claudia))
+                .andExpect(jsonPath("$.membros[?(@.id == " + ricardo + ")].nota", hasItem((Object) null)))
+                .andExpect(jsonPath("$.membros[?(@.id == " + ricardo + ")].mensagem", hasItem((Object) null)));
 
         // ---------------------------------------------------------- US20: encerrar
         encerrar(tccId, ricardo).andExpect(status().isOk()).andExpect(jsonPath("$.minhaAvaliacao.encerrada").value(true));
@@ -135,11 +175,42 @@ class FluxoSprint7Test {
                         .content("{\"tema\": \"Tema da Sprint 7\", \"situacao\": \"CONCLUIDO\"}"))
                 .andExpect(status().isUnprocessableEntity()); // falta a avaliação do orientador
 
+        divulgar(tccId, jorge, "Cedo demais").andExpect(status().isUnprocessableEntity());
         avaliar(tccId, jorge, "9.5", "Excelente evolução").andExpect(status().isOk());
         encerrar(tccId, jorge)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.avaliacaoConcluida").value(true))
-                .andExpect(jsonPath("$.media").value(9.0));
+                .andExpect(jsonPath("$.media").value(9.0))
+                .andExpect(jsonPath("$.podeDivulgar").value(true));
+
+        // ---------------------------------------------------------- US21: divulgar o resultado
+        mvc.perform(get("/api/meu-tcc").header(USUARIO, aluno))
+                .andExpect(jsonPath("$.resultado").doesNotExist()); // nada antes da divulgação
+        mvc.perform(get("/api/tccs/{id}/banca", tccId).header(USUARIO, aluno)).andExpect(status().isForbidden());
+        divulgar(tccId, ricardo, "Não sou o orientador").andExpect(status().isForbidden());
+        divulgar(tccId, jorge, " ").andExpect(status().isBadRequest());
+        divulgar(tccId, jorge, "Parabéns pela defesa!")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado.notaFinal").value(9.0))
+                .andExpect(jsonPath("$.resultado.dataDivulgacao").exists());
+        divulgar(tccId, jorge, "Outra vez").andExpect(status().isUnprocessableEntity());
+        convidar(tccId, jorge, julia).andExpect(status().isUnprocessableEntity()); // banca encerrada
+
+        mvc.perform(get("/api/meu-tcc").header(USUARIO, aluno))
+                .andExpect(jsonPath("$.resultado.notaFinal").value(9.0))
+                .andExpect(jsonPath("$.resultado.mensagem").value("Parabéns pela defesa!"));
+        // nenhuma resposta que o aluno pode ler traz nota ou comentário individual, nem o motivo da recusa
+        for (String rota : List.of("/api/meu-tcc", "/api/tccs/" + tccId, "/api/tccs/" + tccId + "/historico", "/api/notificacoes")) {
+            mvc.perform(get(rota).header(USUARIO, aluno))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString("Metodologia clara"))))
+                    .andExpect(content().string(not(containsString("Excelente evolu"))))
+                    .andExpect(content().string(not(containsString("Estarei em viagem"))))
+                    .andExpect(content().string(not(containsString("8,5"))))
+                    .andExpect(content().string(not(containsString("9,5"))));
+        }
+        mvc.perform(get("/api/notificacoes").header(USUARIO, aluno))
+                .andExpect(jsonPath("$.itens[*].tipoEvento", hasItem("RESULTADO_DIVULGADO")));
 
         mvc.perform(put("/api/tccs/{id}", tccId)
                         .header(USUARIO, jorge)
@@ -149,13 +220,13 @@ class FluxoSprint7Test {
                 .andExpect(jsonPath("$.situacao").value("CONCLUIDO"));
         mvc.perform(get("/api/tccs/{id}/historico", tccId).header(USUARIO, jorge))
                 .andExpect(jsonPath("$[*].tipo", hasItems("BANCA_CONVITE_ENVIADO", "BANCA_CONVITE_ACEITO",
-                        "BANCA_CONVITE_RECUSADO", "BANCA_CONVITE_CANCELADO", "AVALIACAO_ENCERRADA")));
+                        "BANCA_CONVITE_RECUSADO", "BANCA_CONVITE_CANCELADO", "AVALIACAO_ENCERRADA",
+                        "APRESENTACAO_AGENDADA", "RESULTADO_DIVULGADO")));
     }
 
     // ---------------------------------------------------------------- auxiliares
 
-    private long tccComVersaoFinal(long professor, String matriculaAluno) throws Exception {
-        long aluno = cadastrarAluno(matriculaAluno);
+    private long tccComVersaoFinal(long professor, long aluno) throws Exception {
         String criado = mvc.perform(post("/api/tccs")
                         .header(USUARIO, professor)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -186,7 +257,35 @@ class FluxoSprint7Test {
         return mvc.perform(post("/api/convites-banca/{id}/resposta", conviteId)
                 .header(USUARIO, usuario)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"aceitar\": " + aceitar + "}"));
+                .content("{\"aceitar\": " + aceitar + ", \"motivo\": \"Estarei em viagem\"}"));
+    }
+
+    private static LocalDateTime agora() {
+        return LocalDateTime.now(ZoneId.of("America/Sao_Paulo")).withNano(0);
+    }
+
+    /** O agendamento vale por minuto: perto da virada, espera o próximo para o horário não ficar no passado. */
+    private static LocalDateTime minutoAtual() throws InterruptedException {
+        LocalDateTime agora = LocalDateTime.now(ZoneId.of("America/Sao_Paulo"));
+        if (agora.getSecond() >= 57) {
+            Thread.sleep((61 - agora.getSecond()) * 1000L);
+            agora = LocalDateTime.now(ZoneId.of("America/Sao_Paulo"));
+        }
+        return agora.truncatedTo(ChronoUnit.MINUTES);
+    }
+
+    private ResultActions agendar(long tccId, long usuario, LocalDateTime dataHora) throws Exception {
+        return mvc.perform(put("/api/tccs/{id}/banca/apresentacao", tccId)
+                .header(USUARIO, usuario)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dataHora\": \"" + dataHora + "\"}"));
+    }
+
+    private ResultActions divulgar(long tccId, long usuario, String mensagem) throws Exception {
+        return mvc.perform(post("/api/tccs/{id}/banca/resultado", tccId)
+                .header(USUARIO, usuario)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mensagem\": \"" + mensagem + "\"}"));
     }
 
     private ResultActions avaliar(long tccId, long usuario, String nota, String mensagem) throws Exception {

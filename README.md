@@ -9,15 +9,18 @@ Projeto da disciplina de Programação Orientada a Objetos 2 (UVV — Ciência d
 
 | User story | Onde está no front-end | API | Regra de domínio |
 |---|---|---|---|
-| **Gerenciar composição da banca** (US16) | Professor → *Meus orientandos* → TCC do aluno → *Banca avaliadora* → *Convidar avaliadores* (e *Cancelar* nos convites pendentes) | `GET /api/tccs/{id}/banca`, `GET /api/tccs/{id}/banca/avaliadores-disponiveis`, `POST /api/tccs/{id}/banca/convites` (JSON: `avaliadoresIds`) e `POST /api/convites-banca/{id}/cancelamento` | `Tcc.convidarParaBanca()` e `Tcc.cancelarConvite()` |
-| **Responder ao convite da banca** (US17) | Avaliador → *Bancas* → *Convites pendentes* → *Aceitar convite* / *Recusar* | `GET /api/minhas-bancas` e `POST /api/convites-banca/{id}/resposta` (JSON: `aceitar`) | `Tcc.responderConvite()` |
+| **Gerenciar composição da banca** (US16) | Professor → *Gerenciar bancas* (menu lateral) → escolher o TCC → *Convidar avaliadores* (e *Cancelar* nos convites pendentes). O mesmo painel aparece na tela do TCC | `GET /api/tccs/{id}/banca`, `GET /api/tccs/{id}/banca/avaliadores-disponiveis`, `POST /api/tccs/{id}/banca/convites` (JSON: `avaliadoresIds`) e `POST /api/convites-banca/{id}/cancelamento` | `Tcc.convidarParaBanca()` e `Tcc.cancelarConvite()` |
+| **Responder ao convite da banca** (US17) | Avaliador → *Bancas* → *Convites pendentes* → *Aceitar convite* / *Recusar* | `GET /api/minhas-bancas` e `POST /api/convites-banca/{id}/resposta` (JSON: `aceitar` e `motivo`, obrigatório na recusa) | `Tcc.responderConvite()` |
 | **Convidar novos participantes para a banca** (US18) | Avaliador → *Bancas* → *Minhas bancas* → *Convidar avaliadores* | `POST /api/tccs/{id}/banca/convites` | `Tcc.podeConvidarParaBanca()` |
-| **Avaliar o TCC** (US19) | *Minha avaliação*, na banca do orientador e do avaliador | `PUT /api/tccs/{id}/banca/minha-avaliacao` (JSON: `nota`, `mensagem`) | `Tcc.registrarAvaliacao()` e `AvaliacaoBanca.registrar()` |
+| **Avaliar o TCC** (US19) | *Apresentação* (o orientador agenda) e *Minha avaliação*, na banca do orientador e do avaliador | `PUT /api/tccs/{id}/banca/apresentacao` (JSON: `dataHora`) e `PUT /api/tccs/{id}/banca/minha-avaliacao` (JSON: `nota`, `mensagem`) | `Tcc.agendarApresentacao()`, `Tcc.isAvaliacaoAberta()` e `Tcc.registrarAvaliacao()` |
 | **Encerrar avaliação individual da banca** (US20) | *Minha avaliação* → *Encerrar avaliação* | `POST /api/tccs/{id}/banca/minha-avaliacao/encerramento` | `Tcc.encerrarAvaliacao()` e `Tcc.isAvaliacaoDaBancaConcluida()` |
+| **Consolidar resultado da banca e comunicar o aluno** (US21) | Orientador: *Resultado final* → *Divulgar resultado*. Aluno: *Versão final e banca* → *Resultado da banca*, e *Revisões e histórico* | `POST /api/tccs/{id}/banca/resultado` (JSON: `mensagem`); o aluno lê em `GET /api/meu-tcc` | `Tcc.getMediaDaBanca()` e `Tcc.divulgarResultado()` |
 
-A banca agora é formada por **convites**. O orientador convida professores avaliadores, que aceitam ou recusam. Quem aceitou também pode convidar outros. O encaminhamento da versão final (US14) não pede mais a lista de avaliadores: ele envia para quem aceitou e exige ao menos um aceite. Quem aceitar depois do encaminhamento também recebe a versão final.
+A banca agora é formada por **convites**. O orientador convida professores avaliadores, que aceitam ou recusam (a recusa exige um motivo, que só o orientador e quem convidou leem). Quem aceitou também pode convidar outros. O encaminhamento da versão final (US14) não pede mais a lista de avaliadores: ele envia para quem aceitou e exige ao menos um aceite. Quem aceitar depois do encaminhamento também recebe a versão final.
 
-Depois do encaminhamento, o orientador e cada avaliador registram uma nota de 0 a 10 (com até uma casa decimal) e uma mensagem. Dá para corrigir até encerrar. Depois de encerrada, a avaliação não muda mais. O orientador vê a nota e a mensagem de cada membro assim que ele encerra. Quando todos encerram, ele vê a média e pode concluir o TCC: **concluir agora exige que todas as avaliações estejam encerradas**.
+Depois do encaminhamento, o orientador **agenda a apresentação**. O campo de avaliação abre sozinho nesse horário, nunca antes. O orientador e cada avaliador registram uma nota de 0 a 10 (com até uma casa decimal) e comentários. Dá para corrigir até encerrar. Depois de encerrada, a avaliação não muda mais. O orientador consulta as notas e os comentários de todos e acompanha quantos já encerraram.
+
+Quando todos encerram, o sistema calcula a média. O orientador escreve a mensagem final e **divulga o resultado**. O aluno recebe só a nota final e essa mensagem, que também ficam no histórico do TCC. As notas e os comentários individuais nunca vão para o aluno. Concluir o TCC continua sendo uma decisão do orientador e exige todas as avaliações encerradas.
 
 [Explicação do código da Sprint 7](explica%C3%A7%C3%A3o%20sp7.md)
 
@@ -157,12 +160,16 @@ Para demonstrar a Sprint 5, crie um aluno novo pela tela de login (*Cadastrar*):
 ### Roteiro de demonstração — Sprint 7
 1. Entre como `aval003` (Claudia). Em *Bancas*, o convite para a banca da Ana aparece em *Convites pendentes*. Clique em *Aceitar convite* (US17).
 2. Ainda como Claudia, em *Minhas bancas*, clique em *Convidar avaliadores* e convide Julia (US18).
-3. Entre como `aval002` (Julia) e recuse o convite. O orientador recebe o aviso.
-4. Entre como `prof001` e abra o TCC da Ana. Em *Banca avaliadora*, veja os membros e os convites. Convide de novo e cancele um convite pendente, se quiser (US16).
-5. Em *Versão final e banca*, clique em *Encaminhar para a banca*: a versão final vai para Ricardo e Claudia.
-6. Em *Minha avaliação*, informe a nota e a mensagem, salve e clique em *Encerrar avaliação* (US19 e US20).
-7. Entre como `aval001` e `aval003`, avalie e encerre. O orientador é notificado a cada encerramento.
-8. Como `prof001`, veja as notas, as mensagens e a média da banca. Em *Editar TCC*, marque *Concluído*.
+3. Entre como `aval002` (Julia) e recuse o convite. Sem motivo, o botão fica bloqueado.
+4. Entre como `prof001`, clique em *Gerenciar bancas* no menu e escolha o TCC da Ana. Veja os membros, os convites e o motivo da recusa (US16).
+5. Clique em *Encaminhar para a banca*: a versão final vai para Ricardo e Claudia.
+6. Em *Apresentação*, agende para daqui a um ou dois minutos. O campo *Minha avaliação* só aparece quando chega o horário, sem recarregar a página (US19).
+7. Informe a nota e os comentários, salve e clique em *Encerrar avaliação* (US20).
+8. Entre como `aval001` e `aval003`, avalie e encerre. O orientador é notificado a cada encerramento.
+9. Como `prof001`, veja as notas, os comentários e a média. Escreva a mensagem final e clique em *Divulgar resultado* (US21).
+10. Entre como `202310002` (Ana): em *Versão final e banca* aparecem só a nota final e a mensagem do orientador.
+
+Para mostrar a avaliação sem esperar, use o TCC do Lucas: nos dados de exemplo, a apresentação dele já aconteceu.
 
 ### Roteiro de demonstração — Sprint 6
 1. Entre como `prof001` e abra o TCC de Feliphe em *Meus orientandos*. Os dados de exemplo já incluem entregas revisadas.
@@ -200,7 +207,7 @@ Também dá para revisar a Entrega 04 do Feliphe, que já vem *Em revisão* nos 
 ```
 backend/src/main/java/br/edu/uvv/sgtcc/
 ├── domain/       entidades e regras (Usuario abstrata → Aluno, ProfessorOrientador, ProfessorAvaliador;
-│                 Tcc, Entrega, Envio, Revisao, Correcao, VersaoFinal, ConviteBanca, AvaliacaoBanca,
+│                 Tcc, Entrega, Envio, Revisao, Correcao, VersaoFinal, ConviteBanca, AvaliacaoBanca, ResultadoBanca,
 │                 RegistroHistorico, Notificacao, enums)
 ├── repository/   interfaces Spring Data JPA
 ├── service/      casos de uso (EntregaService, OrientacaoService, GestaoTccService, VersaoFinalService, BancaService, TccService...) e permissões

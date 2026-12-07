@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { ClipboardList, FileCheck2, History, Inbox, LayoutDashboard, LogOut, Users } from 'lucide-react'
+import { ClipboardList, FileCheck2, GraduationCap, History, Inbox, LayoutDashboard, LogOut, Users } from 'lucide-react'
 import { ROTA_INICIAL, useAuth } from '../auth.jsx'
 import { iniciais } from '../format.js'
 import Notificacoes from './Notificacoes.jsx'
@@ -11,7 +11,10 @@ const MENUS = {
     { para: '/aluno/historico', rotulo: 'Revisões e histórico', icone: History },
     { para: '/aluno/versao-final', rotulo: 'Versão final e banca', icone: FileCheck2 },
   ],
-  ORIENTADOR: [{ para: '/professor', rotulo: 'Meus orientandos', icone: Users }],
+  ORIENTADOR: [
+    { para: '/professor', rotulo: 'Meus orientandos', icone: Users },
+    { para: '/bancas', rotulo: 'Gerenciar bancas', icone: GraduationCap },
+  ],
   AVALIADOR: [{ para: '/avaliador', rotulo: 'Bancas', icone: Inbox }],
 }
 

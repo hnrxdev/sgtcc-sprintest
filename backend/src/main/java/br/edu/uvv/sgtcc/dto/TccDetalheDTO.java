@@ -5,6 +5,7 @@ import br.edu.uvv.sgtcc.domain.SituacaoTcc;
 import br.edu.uvv.sgtcc.domain.Tcc;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +18,9 @@ public record TccDetalheDTO(
         UsuarioDTO orientador,
         List<EntregaDTO> entregas,
         VersaoFinalDTO versaoFinal,
-        boolean avaliacaoBancaConcluida) {
+        boolean avaliacaoBancaConcluida,
+        LocalDateTime dataApresentacao,
+        ResultadoBancaDTO resultado) {
 
     public static TccDetalheDTO de(Tcc tcc, LocalDate hoje, boolean incluirRascunhos) {
         List<Entrega> entregas = tcc.getEntregas();
@@ -27,6 +30,7 @@ public record TccDetalheDTO(
         }
         return new TccDetalheDTO(tcc.getId(), tcc.getTema(), tcc.getDataInicio(), tcc.getSituacao(),
                 UsuarioDTO.de(tcc.getAluno()), UsuarioDTO.de(tcc.getOrientador()), entregasDTO,
-                VersaoFinalDTO.de(tcc), tcc.isAvaliacaoDaBancaConcluida());
+                VersaoFinalDTO.de(tcc), tcc.isAvaliacaoDaBancaConcluida(), tcc.getDataApresentacao(),
+                tcc.getResultado().map(ResultadoBancaDTO::de).orElse(null));
     }
 }

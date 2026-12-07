@@ -30,6 +30,9 @@ public class AjusteEsquemaBanco implements ApplicationRunner {
         executar("ALTER TABLE historico DROP CONSTRAINT IF EXISTS historico_tipo_evento_check");
         // Sprint 7: as notificações também usam os tipos de evento novos (convites e avaliação da banca).
         executar("ALTER TABLE notificacao DROP CONSTRAINT IF EXISTS notificacao_tipo_evento_check");
+        // A primeira versão da Sprint 7 gravava a nota de cada avaliador no histórico, que o aluno lê.
+        executar("UPDATE historico SET descricao = regexp_replace(descricao, ' com nota [0-9]+,[0-9]+$', '') "
+                + "WHERE tipo_evento = 'AVALIACAO_ENCERRADA'");
         // A situação CANCELADO passou a se chamar REPROVADO: a restrição antiga recusaria o valor novo.
         executar("ALTER TABLE tcc DROP CONSTRAINT IF EXISTS tcc_situacao_check");
         // Bancos criados antes da troca ainda guardam os nomes antigos; sem isso o Hibernate não lê essas linhas.

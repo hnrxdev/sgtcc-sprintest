@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRightLeft, Award, Ban, CheckCircle2, ClipboardList, FileUp, GraduationCap, Pencil, RotateCcw, Send, Star, UserCheck, UserPlus, UserX } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Award, Ban, CalendarClock, CheckCircle2, ClipboardList, FileUp, GraduationCap, Pencil, RotateCcw, Send, Star, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { dataHora } from '../format.js'
 import { Vazio } from './Feedback.jsx'
 
@@ -21,10 +21,13 @@ const VISUAL = {
   BANCA_CONVITE_RECUSADO: { icone: UserX, tom: 'perigo' },
   BANCA_CONVITE_CANCELADO: { icone: UserX, tom: 'neutro' },
   AVALIACAO_ENCERRADA: { icone: Star, tom: 'banca' },
+  APRESENTACAO_AGENDADA: { icone: CalendarClock, tom: 'banca' },
+  RESULTADO_DIVULGADO: { icone: Award, tom: 'sucesso' },
 }
 
 const TIPOS_BANCA = ['VERSAO_FINAL_ENVIADA', 'VERSAO_FINAL_ENCAMINHADA', 'BANCA_CONVITE_ENVIADO', 'BANCA_CONVITE_ACEITO',
-  'BANCA_CONVITE_RECUSADO', 'BANCA_CONVITE_CANCELADO', 'AVALIACAO_ENCERRADA']
+  'BANCA_CONVITE_RECUSADO', 'BANCA_CONVITE_CANCELADO', 'AVALIACAO_ENCERRADA',
+  'APRESENTACAO_AGENDADA', 'RESULTADO_DIVULGADO']
 
 const FILTROS = [
   { id: 'todos', rotulo: 'Todos os registros', tipos: null },
@@ -75,7 +78,7 @@ export default function Timeline({ registros, comFiltros = true, limite }) {
                 </div>
                 <div>
                   <div className="timeline__data">{dataHora(r.dataHora)}</div>
-                  <div className="timeline__texto">{r.descricao}</div>
+                  <div className="timeline__texto texto-livre">{r.descricao}</div>
                   <div className="timeline__autor">por {r.autor}</div>
                 </div>
               </li>
